@@ -4,7 +4,7 @@ import type { Profile } from "../types.js";
 import { exists, listDir, readJsonRecord, readText } from "../lib/fs.js";
 import { run } from "../lib/exec.js";
 import { isRecord } from "../lib/json.js";
-import { HOOK_GLOBS, cleanVersion, findLooseDependencies, pickPackageManager, routeGlobsFor, sourceGlobsFor } from "./pure.js";
+import { HOOK_GLOBS, cleanVersion, findLooseDependencies, parseRemote, pickPackageManager, routeGlobsFor, sourceGlobsFor } from "./pure.js";
 
 export const PROFILE_PATH = ".guardrails/profile.json";
 const ESLINT_FLAT_CONFIGS = ["eslint.config.mjs", "eslint.config.js", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts"];
@@ -34,12 +34,25 @@ function reactCompilerOn(root: string, deps: Record<string, string>): boolean {
   return config?.includes("reactCompiler") === true;
 }
 
+function baseBranchOf(root: string): string {
+  const head = run("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], root);
+  if (head.status === 0 && head.stdout.trim().startsWith("origin/")) return head.stdout.trim().slice("origin/".length);
+  const local = ["main", "master"].find((name) => run("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], root).status === 0);
+  return local ?? "main";
+}
+
 function gitInfo(root: string): Profile["git"] {
   const inside = run("git", ["rev-parse", "--git-dir"], root);
-  if (inside.status !== 0) return { isRepo: false, hooksPath: null };
+  if (inside.status !== 0) return { isRepo: false, hooksPath: null, baseBranch: "main", remote: null };
   const hooks = run("git", ["config", "--get", "core.hooksPath"], root);
   const value = hooks.stdout.trim();
-  return { isRepo: true, hooksPath: hooks.status === 0 && value !== "" ? value : null };
+  const origin = run("git", ["remote", "get-url", "origin"], root);
+  return {
+    isRepo: true,
+    hooksPath: hooks.status === 0 && value !== "" ? value : null,
+    baseBranch: baseBranchOf(root),
+    remote: origin.status === 0 ? parseRemote(origin.stdout) : null,
+  };
 }
 
 export function buildProfile(root: string): Profile {
@@ -101,6 +114,7 @@ export function buildProfile(root: string): Profile {
     paths: { srcDir: globs.srcDir, featuresDir: exists(root, "src/features") ? "src/features" : null, sourceGlobs: globs.globs, routeGlobs: routeGlobsFor(frameworkName), hookGlobs: HOOK_GLOBS },
     scripts: { lint: "lint" in scripts, typecheck: "typecheck" in scripts, test: "test" in scripts },
     git: gitInfo(root),
+    guardrails: { installed: "guardrails" in deps || exists(root, "node_modules/.bin/guardrails") },
     ci: { github: workflows.length > 0, workflows },
     claude: { dir: exists(root, ".claude"), settings: exists(root, ".claude/settings.json") },
     agentsMd: exists(root, "AGENTS.md"),

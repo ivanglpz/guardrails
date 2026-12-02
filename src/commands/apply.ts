@@ -1,5 +1,5 @@
 import type { ParsedArgs } from "../args.js";
-import { flagBool } from "../args.js";
+import { flagBool, flagString } from "../args.js";
 import { findConstraint } from "../catalog/index.js";
 import { eslintDiagnostic, capped } from "../diagnostics.js";
 import { GuardrailsError } from "../errors.js";
@@ -34,6 +34,7 @@ export function applyCommand(args: ParsedArgs): CommandResult {
   if (reason !== null) {
     throw new GuardrailsError("not-applicable", `${id} does not apply to this repo: ${reason}`, { rule: id, fix: "Skip this constraint; `guardrails plan` lists only the applicable gaps." });
   }
+  const owner = flagString(args, "owner");
   const requires = constraint.requires(profile);
   if (requires.length > 0) {
     const command = installDevCommand(profile.packageManager, requires.map((requirement) => requirement.pkg));
@@ -47,7 +48,7 @@ export function applyCommand(args: ParsedArgs): CommandResult {
     return { exit: EXIT.ok, data: { id, dryRun: true, installed: constraint.isInstalled({ root, profile }), title: constraint.title, layer: constraint.layer }, text: `dry run: would apply ${id} (${constraint.title})` };
   }
 
-  const installed = constraint.install({ root, profile });
+  const installed = constraint.install({ root, profile, ...(owner === undefined ? {} : { owner }), execute: flagBool(args, "execute") });
   const fresh = buildProfile(root);
   writeManaged(root, PROFILE_PATH, stringifyJson(fresh));
   const checks = constraint.verify({ root, profile: fresh });

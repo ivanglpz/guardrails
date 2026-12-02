@@ -60,3 +60,16 @@ export function installDevCommand(pm: PackageManager, packages: readonly string[
   if (pm === "bun") return `bun add -d --exact ${list}`;
   return `npm install -D --save-exact ${list}`;
 }
+
+export function parseRemote(url: string): { owner: string; repo: string } | null {
+  const match = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(url.trim());
+  if (match === null) return null;
+  return { owner: match[1] ?? "", repo: match[2] ?? "" };
+}
+
+export function execCommand(pm: PackageManager, bin: string, args: string): string {
+  if (pm === "pnpm") return `pnpm exec ${bin} ${args}`;
+  if (pm === "yarn") return `yarn ${bin} ${args}`;
+  if (pm === "bun") return `bun x ${bin} ${args}`;
+  return `npx --no-install ${bin} ${args}`;
+}

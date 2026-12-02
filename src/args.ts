@@ -18,7 +18,8 @@ const OPTIONS = {
   help: { type: "boolean", short: "h" },
   "fail-on-gaps": { type: "boolean" },
   "dry-run": { type: "boolean" },
-  level: { type: "string" },
+  owner: { type: "string" },
+  execute: { type: "boolean" },
   from: { type: "string" },
   message: { type: "string" },
   selector: { type: "string" },
@@ -26,7 +27,6 @@ const OPTIONS = {
   good: { type: "string" },
   files: { type: "string" },
   promote: { type: "boolean" },
-  force: { type: "boolean" },
 } as const;
 
 function isCommand(value: string): value is CommandName {

@@ -6,6 +6,8 @@ export type Layer = "claude" | "git-hook" | "ci" | "github" | "lint" | "types" |
 export interface Ctx {
   root: string;
   profile: Profile;
+  owner?: string;
+  execute?: boolean;
 }
 
 export interface InstallOutcome {
