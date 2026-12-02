@@ -15,6 +15,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "check-exact-deps": "node scripts/check-exact-deps.mjs",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

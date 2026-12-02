@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "typedParser": false,
+  "linterOptions": {
+    "reportUnusedDisableDirectives": "error"
+  },
+  "rules": {
+    "@typescript-eslint/ban-ts-comment": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "options": [
+        {
+          "ts-ignore": true,
+          "ts-nocheck": true,
+          "ts-check": false,
+          "ts-expect-error": "allow-with-description",
+          "minimumDescriptionLength": 10
+        }
+      ]
+    },
+    "@typescript-eslint/no-explicit-any": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "typed": true
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "@typescript-eslint/prefer-readonly": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "typed": true
+    },
+    "@typescript-eslint/prefer-readonly-parameter-types": {
+      "level": "warn",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "options": [
+        {
+          "ignoreInferredTypes": true,
+          "treatMethodsAsReadonly": true,
+          "allow": [
+            {
+              "from": "lib",
+              "name": [
+                "RegExp",
+                "Error"
+              ]
+            }
+          ]
+        }
+      ],
+      "typed": true
+    },
+    "complexity": {
+      "level": "warn",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "options": [
+        10
+      ]
+    },
+    "guardrails/no-comments": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "guardrails/no-default-export": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "ignores": [
+        "**/*.config.{ts,mjs,js,cjs,mts}"
+      ]
+    },
+    "guardrails/no-delete": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "guardrails/no-enum": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "guardrails/no-let": {
+      "level": "warn",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "guardrails/no-member-assignment": {
+      "level": "warn",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "guardrails/no-mutating-array-methods": {
+      "level": "warn",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "typed": true
+    },
+    "guardrails/require-disable-reason": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "max-lines-per-function": {
+      "level": "warn",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "options": [
+        {
+          "max": 40,
+          "skipBlankLines": true,
+          "skipComments": true
+        }
+      ]
+    },
+    "no-console": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
+    "no-param-reassign": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "options": [
+        {
+          "props": true
+        }
+      ]
+    }
+  }
+}

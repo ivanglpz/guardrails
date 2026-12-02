@@ -47,6 +47,12 @@ export const ESLINT_SPECS: readonly EslintSpec[] = [
     rules: [{ name: own("no-enum"), fix: 'Use an `as const` array or object and derive the union type: `export const STATUSES = ["idle", "done"] as const; export type Status = (typeof STATUSES)[number];`.', probe: "export enum A { B }\n" }],
   },
   {
+    id: "no-let",
+    title: "No let",
+    why: "`let` invites reassignment and hidden state.",
+    rules: [{ name: own("no-let"), fix: "Build the value with an expression (`map`, `filter`, `reduce`, `Object.fromEntries`) or a function with early returns and bind it with `const`.", probe: "let a = 1;\nexport { a };\n" }],
+  },
+  {
     id: "no-console",
     title: "No console",
     why: "Stray logs leak data and hide real diagnostics.",
@@ -103,6 +109,19 @@ export const ESLINT_SPECS: readonly EslintSpec[] = [
         name: own("import-boundaries"),
         options: () => [[{ files: "^src/(?!features/[^/]+/)", forbid: [{ source: "^src/features/[^/]+/", allowTypeImports: false, message: BOUNDARY_MESSAGE }] }]],
         fix: BOUNDARY_MESSAGE,
+      },
+    ],
+  },
+  {
+    id: "readonly-params",
+    title: "Parameters are deeply readonly",
+    why: "Readonly parameter types make mutating an argument a compile error.",
+    rules: [
+      {
+        name: "@typescript-eslint/prefer-readonly-parameter-types",
+        typed: true,
+        options: () => [{ ignoreInferredTypes: true, treatMethodsAsReadonly: true, allow: [{ from: "lib", name: ["RegExp", "Error"] }] }],
+        fix: "Declare the parameter with a readonly type: `readonly T[]`, `Readonly<T>` or a type whose fields are all `readonly`.",
       },
     ],
   },
