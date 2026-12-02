@@ -12,7 +12,6 @@ const EXIT_BY_CODE: Record<ErrorCode, ExitCode> = {
   "unknown-constraint": EXIT.usage,
   "invalid-name": EXIT.usage,
   "no-package-json": EXIT.precondition,
-  "no-profile": EXIT.precondition,
   "not-applicable": EXIT.precondition,
   conflict: EXIT.precondition,
   "missing-dependency": EXIT.precondition,

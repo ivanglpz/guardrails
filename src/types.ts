@@ -6,7 +6,6 @@ export type ErrorCode =
   | "usage"
   | "unknown-constraint"
   | "no-package-json"
-  | "no-profile"
   | "not-applicable"
   | "conflict"
   | "missing-dependency"
