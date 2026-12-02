@@ -7,6 +7,7 @@ import { exactDeps, pkgScripts, tsStrictMax } from "./app/project.js";
 import { JS_TS_CI, JS_TS_COMMANDS } from "./domain/ci.js";
 import { fixesOf, JS_TS_SPECS } from "./domain/catalog-specs.js";
 import { jsTs } from "./domain/data.js";
+import { JS_TS_SIGNALS } from "./domain/signals.js";
 import { JS_TS_HOOKS } from "./domain/hooks.js";
 import { JS_TS_PROBE, deriveJsTs, describeJsTs } from "./domain/profile.js";
 import { packageRunCommand } from "./domain/profile-pure.js";
@@ -34,6 +35,7 @@ export const jsTsPack: Pack = {
   profile: (facts) => ({ ...deriveJsTs(facts) }),
   constraints: [pkgScripts, tsStrictMax, ...JS_TS_SPECS.map(eslintConstraint), unusedDisableDirectives, exactDeps],
   fixes: fixesOf(JS_TS_SPECS),
+  signals: JS_TS_SIGNALS,
   tools: {
     linter: { id: "eslint", command: script("lint") },
     typecheck: { id: "tsc", command: script("typecheck") },

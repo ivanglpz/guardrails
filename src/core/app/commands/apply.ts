@@ -18,7 +18,7 @@ import type { Session } from "../session.js";
 
 const VIOLATION_LIMIT = 100;
 
-function preflight(constraint: Constraint, { profile, packs }: Session): AppError | null {
+export function preflight(constraint: Constraint, { profile, packs }: Session): AppError | null {
   const reason = constraint.notApplicable(profile);
   if (reason !== null) return appError("not-applicable", `${constraint.id} does not apply to this repo: ${reason}`, { rule: constraint.id, fix: "Skip this constraint; `guardrails plan` lists only the applicable gaps." });
   const requires = constraint.requires(profile, packs);

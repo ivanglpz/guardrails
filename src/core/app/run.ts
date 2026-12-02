@@ -12,27 +12,26 @@ import { auditCommand } from "./commands/audit.js";
 import { checkCommand } from "./commands/check.js";
 import { detectCommand } from "./commands/detect.js";
 import { planCommand } from "./commands/plan.js";
+import { initCommand } from "./commands/init.js";
+import { learnCommand } from "./commands/learn.js";
 import { selfCheckCommand } from "./commands/self-check.js";
 
+type Handler = (args: ParsedArgs, registry: readonly Pack[]) => Result<CommandOutput, AppError> | Promise<Result<CommandOutput, AppError>>;
+
+const HANDLERS: Readonly<Record<Exclude<ParsedArgs["command"], "help">, Handler>> = {
+  detect: (args, registry) => detectCommand(args.cwd, registry),
+  plan: planCommand,
+  apply: applyCommand,
+  check: checkCommand,
+  "add-rule": addRuleCommand,
+  audit: auditCommand,
+  "agents-md": (args, registry) => agentsMdCommand(args.cwd, registry),
+  "self-check": selfCheckCommand,
+  init: initCommand,
+  learn: learnCommand,
+};
+
 export async function runCommand(args: ParsedArgs, registry: readonly Pack[]): Promise<Result<CommandOutput, AppError>> {
-  switch (args.command) {
-    case "detect":
-      return detectCommand(args.cwd, registry);
-    case "plan":
-      return planCommand(args, registry);
-    case "apply":
-      return applyCommand(args, registry);
-    case "check":
-      return checkCommand(args, registry);
-    case "add-rule":
-      return addRuleCommand(args, registry);
-    case "audit":
-      return auditCommand(args, registry);
-    case "agents-md":
-      return agentsMdCommand(args.cwd, registry);
-    case "self-check":
-      return selfCheckCommand(args, registry);
-    case "help":
-      return err(appError("usage", "help is handled by the CLI entry point", { fix: "Run `guardrails --help`." }));
-  }
+  if (args.command === "help") return err(appError("usage", "help is handled by the CLI entry point", { fix: "Run `guardrails --help`." }));
+  return HANDLERS[args.command](args, registry);
 }

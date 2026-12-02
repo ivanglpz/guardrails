@@ -8,11 +8,12 @@ export interface Analysis {
   readonly packs: readonly Pack[];
   readonly results: readonly PackAnalysis[];
   readonly phasesMs: Readonly<Record<string, number>>;
+  readonly full: boolean;
 }
 
 
 export async function analyze(root: string, profile: Profile, packs: readonly Pack[], paths: readonly string[]): Promise<Analysis> {
   const wall = await timed(() => Promise.all(packs.map((pack) => pack.analyze({ root, profile, packs }, paths))));
   const phases = wall.value.flatMap((result) => Object.entries(result.phasesMs).map(([name, ms]) => [`${result.pack}.${name}`, ms] as const));
-  return { root, profile, packs, results: wall.value, phasesMs: { ...Object.fromEntries(phases), parallelMs: wall.ms } };
+  return { root, profile, packs, results: wall.value, phasesMs: { ...Object.fromEntries(phases), parallelMs: wall.ms }, full: paths.length === 0 };
 }

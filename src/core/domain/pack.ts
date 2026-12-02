@@ -2,6 +2,7 @@ import type { Constraint, Ctx } from "./constraint.js";
 import type { Diagnostic } from "./diagnostics.js";
 import type { AppError } from "./errors.js";
 import type { Facts, Probe } from "./facts.js";
+import type { Signal } from "./learn.js";
 import type { Result } from "./result.js";
 import type { Change, CommandOutput, JsonObject, Profile, Requirement } from "./types.js";
 
@@ -59,6 +60,7 @@ export interface PackAnalysis {
   readonly skipped: readonly Skipped[];
   readonly metrics: JsonObject;
   readonly failing: readonly string[];
+  readonly debt: Readonly<Record<string, number>>;
   readonly lines: readonly string[];
   readonly missingFix: string | null;
   readonly phasesMs: Readonly<Record<string, number>>;
@@ -84,6 +86,7 @@ export interface Pack {
   profile(facts: Facts): JsonObject;
   readonly constraints: readonly Constraint[];
   readonly fixes: Readonly<Record<string, string>>;
+  readonly signals?: readonly Signal[];
   readonly tools: Tools;
   readonly commands: Commands | null;
   readonly ci: CiContribution | null;

@@ -18,7 +18,7 @@ export async function selfCheckCommand(args: ParsedArgs, registry: readonly Pack
   return andThen(reportCheck(analysis), (check) =>
     andThen(reportAudit(analysis, flagBool(args, "offline")), (audit) => {
       const clean = check.exit === EXIT.ok && audit.exit === EXIT.ok;
-      return ok({ exit: clean ? EXIT.ok : EXIT.findings, data: { verdict: clean ? "clean" : "fix", check: check.data, audit: audit.data, phasesMs: analysis.phasesMs }, text: `${check.text}\n${audit.text}` });
+      return ok({ exit: clean ? EXIT.ok : EXIT.findings, data: { verdict: clean ? (check.data["verdict"] === "debt" ? "debt" : "clean") : "fix", check: check.data, audit: audit.data, phasesMs: analysis.phasesMs }, text: `${check.text}\n${audit.text}` });
     }),
   );
 }

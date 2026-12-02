@@ -7,6 +7,7 @@ import type { LintOutcome } from "./eslint-output.js";
 import type { RulesState } from "./eslint-state.js";
 import { installDevCommand } from "./profile-pure.js";
 
+export const EXACT_DEPS_RULE = "exact-deps";
 export const REASON_RULE = "guardrails/require-disable-reason";
 
 export interface TscLike {
@@ -28,9 +29,9 @@ export function dependencyDiagnostics(data: JsTsData): readonly Diagnostic[] {
     line: 0,
     column: 0,
     tool: "exact-deps",
-    rule: "exact-deps",
+    rule: EXACT_DEPS_RULE,
     message: `${entry} is not an exact version`,
-    severity: "error" as const,
+    severity: "warn" as const,
     fix: `Pin it to the exact version in the lockfile (no ^ or ~): ${installDevCommand(data.packageManager, ["<pkg>@<exact version>"])}.`,
   }));
 }
@@ -72,18 +73,29 @@ export function rulesAt(state: RulesState, level: "warn" | "off"): readonly stri
 
 export interface FailingInput {
   readonly errors: number;
-  readonly warnings: number;
+  readonly regressions: readonly string[];
   readonly disablesWithoutReason: number;
-  readonly warnRules: readonly string[];
   readonly typeErrors: number | null;
 }
 
 export function failingReasons(input: FailingInput): readonly string[] {
   return [
-    ...(input.errors + input.warnings > 0 ? [`${input.errors + input.warnings} lint violations`] : []),
+    ...(input.errors > 0 ? [`${input.errors} lint errors`] : []),
+    ...input.regressions.map((entry) => `ratchet: ${entry}`),
     ...(input.disablesWithoutReason > 0 ? [`${input.disablesWithoutReason} eslint-disable without a reason`] : []),
-    ...(input.warnRules.length > 0 ? [`${input.warnRules.length} rules still at warn: ${input.warnRules.join(", ")}`] : []),
     ...(input.typeErrors !== null && input.typeErrors > 0 ? [`${input.typeErrors} type errors`] : []),
   ];
 }
 
+export function ratchetDiagnostic(entry: { readonly rule: string; readonly count: number; readonly baseline: number }): Diagnostic {
+  return {
+    file: "eslint/guardrails/rules.json",
+    line: 0,
+    column: 0,
+    tool: "ratchet",
+    rule: `ratchet/${entry.rule}`,
+    message: `${entry.rule} has ${String(entry.count)} violations, the baseline allows ${String(entry.baseline)}. Violations of a rule at warn can only go down.`,
+    severity: "error",
+    fix: `Fix the new ${entry.rule} violations listed above (they are the warnings for this rule). When the count reaches 0 the rule is promoted to error by itself.`,
+  };
+}

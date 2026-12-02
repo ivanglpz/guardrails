@@ -18,6 +18,7 @@ export function mergeAnalyses(analyses: readonly PackAnalysis[]): { readonly dia
 }
 
 export function renderCheckText(shown: readonly Diagnostic[], summary: ReturnType<typeof summarize>, truncated: boolean, skipped: readonly Skipped[]): string {
+  if (summary.errors === 0 && summary.total > 0) return [...shown.map((item) => `${item.file}:${item.line}:${item.column} warn [${item.rule}] ${item.message}`), `deuda dentro del baseline: ${summary.warnings} avisos; no pueden aumentar`].join("\n");
   if (summary.total === 0) return `todo bien: sin violaciones${skipped.length > 0 ? ` (omitido: ${skipped.map((item) => item.tool).join(", ")})` : ""}`;
   return [
     ...shown.flatMap((item) => [`${item.file}:${item.line}:${item.column} ${item.severity} [${item.rule}] ${item.message}`, `  fix: ${item.fix}`]),

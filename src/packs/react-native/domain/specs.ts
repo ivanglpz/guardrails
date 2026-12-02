@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../core/domain/thresholds.js";
 import { own } from "../../js-ts/domain/catalog-specs.js";
 import type { EslintSpec } from "../../js-ts/domain/catalog-specs.js";
 
@@ -8,7 +9,7 @@ export const REACT_NATIVE_SPECS: readonly EslintSpec[] = Object.freeze([
     id: "rn-no-heavy-inline-styles",
     title: "No heavy inline style objects",
     why: "An inline style object is rebuilt on every render and cannot be validated or reused; StyleSheet.create builds it once.",
-    rules: [{ name: own("no-heavy-inline-styles"), fix: "Move the style to `StyleSheet.create({ name: { ... } })` and reference it: `style={styles.name}`. Inline is allowed only for one or two dynamic values.", probe: "export const A = () => <View style={{ flex: 1, padding: 8, margin: 4 }} />;\n" }],
+    rules: [{ name: own("no-heavy-inline-styles"), options: () => [{ max: THRESHOLDS.inlineStyleProperties.value }], fix: "Move the style to `StyleSheet.create({ name: { ... } })` and reference it: `style={styles.name}`. Inline is allowed only for one or two dynamic values.", probe: "export const A = () => <View style={{ flex: 1, padding: 8, margin: 4 }} />;\n" }],
   },
   {
     id: "rn-virtualized-lists",

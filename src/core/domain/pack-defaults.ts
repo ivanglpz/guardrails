@@ -4,7 +4,7 @@ export type PackInput = Omit<Pack, "fixes" | "tools" | "commands" | "ci" | "hook
   Partial<Pick<Pack, "fixes" | "tools" | "commands" | "ci" | "hooks" | "analyze" | "describe" | "constraints" | "extends" | "addRule">>;
 
 export function emptyAnalysis(pack: string): PackAnalysis {
-  return { pack, ran: false, diagnostics: [], skipped: [], metrics: {}, failing: [], lines: [], missingFix: null, phasesMs: {} };
+  return { pack, ran: false, diagnostics: [], skipped: [], metrics: {}, failing: [], debt: {}, lines: [], missingFix: null, phasesMs: {} };
 }
 
 export function definePack(input: PackInput): Pack {

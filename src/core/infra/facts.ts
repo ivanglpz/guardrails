@@ -10,10 +10,18 @@ function git(root: string, args: readonly string[]): string | null {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
+const DEFAULT_BRANCHES: readonly string[] = ["main", "master"];
+
+function branchExists(root: string, ref: string): boolean {
+  return git(root, ["rev-parse", "--verify", "--quiet", ref]) !== null;
+}
+
 function baseBranchOf(root: string): string {
+  const remote = DEFAULT_BRANCHES.find((name) => branchExists(root, `refs/remotes/origin/${name}`));
+  if (remote !== undefined) return remote;
   const head = git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
   if (head !== null && head.startsWith("origin/")) return head.slice("origin/".length);
-  return ["main", "master"].find((name) => git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]) !== null) ?? "main";
+  return DEFAULT_BRANCHES.find((name) => branchExists(root, `refs/heads/${name}`)) ?? "main";
 }
 
 export function readGitFacts(root: string): GitFacts {

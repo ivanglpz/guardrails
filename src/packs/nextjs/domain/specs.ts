@@ -1,9 +1,10 @@
+import { THRESHOLDS } from "../../../core/domain/thresholds.js";
 import { own } from "../../js-ts/domain/catalog-specs.js";
 import type { EslintSpec } from "../../js-ts/domain/catalog-specs.js";
 import { nextOf } from "./data.js";
 
-const MAX_ROUTE_LINES = 60;
-const MAX_API_LINES = 40;
+const MAX_ROUTE_LINES = THRESHOLDS.routeLines.value;
+const MAX_API_LINES = THRESHOLDS.apiRouteLines.value;
 
 export const NEXTJS_SPECS: readonly EslintSpec[] = Object.freeze([
   {

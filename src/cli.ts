@@ -9,8 +9,11 @@ import { PACKS } from "./packs/index.js";
 
 const HELP = `guardrails: turns repeated agent mistakes into deterministic checks.
 
-Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Every command takes --json, never prompts.
+One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Every command takes --json, never prompts.
 
+  init [--dry-run] [--install] [--owner @u]
+                               detect, pick packs, install the strongest set, set the ratchet baseline
+  learn                        propose new rules from check history, fix commits, reviews and CI failures
   detect                       read the repo, activate packs, write .guardrails/profile.json
   plan                         gaps between the repo and the constraint catalog
   apply <id> [--dry-run]       install a constraint and verify it
