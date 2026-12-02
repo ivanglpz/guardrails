@@ -56,7 +56,9 @@ export const ciWorkflow: Constraint = {
   requires: (profile) => (profile.guardrails.installed ? [] : [{ pkg: "guardrails", reason: "the CI step runs `guardrails check --json`; add this CLI as a devDependency (link: or git URL until it is published)" }]),
   isInstalled: ({ root }) => exists(root, CI_FILE),
   install: ({ root, profile }) =>
-    !profile.scripts.lint && !profile.scripts.typecheck
+    profile.packageManager === "pnpm" && !profile.packageManagerPinned
+      ? err(appError("unsupported-config", "pnpm/action-setup needs the pnpm version in package.json", { file: "package.json", rule: "ci-workflow", fix: 'Add `"packageManager": "pnpm@<version>"` to package.json (see `pnpm --version`), then run apply again.' }))
+      : !profile.scripts.lint && !profile.scripts.typecheck
       ? err(appError("not-applicable", "ci-workflow needs lint and typecheck scripts in package.json", { file: "package.json", rule: "ci-workflow", fix: "Run `guardrails apply pkg-scripts` first." }))
       : andThen(writeIfAbsent(root, CI_FILE, renderCiWorkflow(profile, exists(root, "scripts/check-exact-deps.mjs"), profile.scripts.build), "ci-workflow"), (change) =>
           installed([change], ["Mark the job `check` as a required status check: `guardrails apply branch-protection` does it in the ruleset."]),

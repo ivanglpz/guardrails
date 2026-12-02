@@ -106,6 +106,7 @@ export function deriveProfile(facts: Facts, pkg: JsonObject): Profile {
     version: 1,
     name: typeof pkg["name"] === "string" ? pkg["name"] : "unnamed",
     packageManager: pickPackageManager(facts.topLevel.filter((name) => LOCKFILES.includes(name)), typeof pkg["packageManager"] === "string" ? pkg["packageManager"] : null),
+    packageManagerPinned: typeof pkg["packageManager"] === "string",
     framework,
     react: { version: facts.versions["react"] ?? cleanVersion(deps["react"]), compiler: "babel-plugin-react-compiler" in deps || facts.nextConfigText.includes("reactCompiler") },
     typescript: typescriptOf(facts, deps),

@@ -8,6 +8,7 @@ export interface Profile {
   readonly version: 1;
   readonly name: string;
   readonly packageManager: PackageManager;
+  readonly packageManagerPinned: boolean;
   readonly framework: { readonly name: "next" | "react" | "none"; readonly version: string | null; readonly router: "app" | "pages" | null };
   readonly react: { readonly version: string | null; readonly compiler: boolean };
   readonly typescript: { readonly present: boolean; readonly version: string | null; readonly tsconfig: string | null; readonly strict: boolean | null };
