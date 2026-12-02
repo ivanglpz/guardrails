@@ -2,7 +2,7 @@ import { OWN_PREFIX, sampleFile } from "../domain/catalog-specs.js";
 import type { EslintSpec, RuleDef } from "../domain/catalog-specs.js";
 import { UNUSED_DIRECTIVE_RULE, severityOf, violationsOf } from "../domain/eslint-output.js";
 import type { LintOutcome } from "../domain/eslint-output.js";
-import { PLUGIN_DIR, RULES_JSON, userConfigHasTypedParser, withRule } from "../domain/eslint-state.js";
+import { RULES_JSON, userConfigHasTypedParser, withRule } from "../domain/eslint-state.js";
 import type { RuleEntry, RulesState } from "../domain/eslint-state.js";
 import { appError } from "../../../core/domain/errors.js";
 import { isRecord } from "../../../core/domain/json.js";
@@ -10,7 +10,7 @@ import { andThen, err, ok } from "../../../core/domain/result.js";
 import type { Change, Check, Profile, Requirement } from "../../../core/domain/types.js";
 import { jsTs } from "../domain/data.js";
 import { hasEslint, lintRepo, printConfigRules, probeRules } from "../infra/eslint.js";
-import { exists, readText } from "../../../core/infra/fs.js";
+import { readText } from "../../../core/infra/fs.js";
 import type { Batch, Constraint, Ctx, Installed } from "../../../core/domain/constraint.js";
 import { copyOwnRule, readState, wireEslintConfig, writeIndexAndConfig, writeState } from "./eslint-files.js";
 
@@ -99,12 +99,6 @@ function registeredCheck(def: RuleDef, state: RulesState): Check {
   return { name: `${def.name} registered`, ok: entry !== undefined, detail: entry === undefined ? `missing from ${RULES_JSON}` : `level ${entry.level}` };
 }
 
-function testCheck(ctx: Ctx, def: RuleDef): readonly Check[] {
-  if (!isOwn(def.name)) return [];
-  const testFile = `${PLUGIN_DIR}/rules/${ownId(def)}.test.mjs`;
-  return [{ name: `${def.name} has a rule test`, ok: exists(ctx.root, testFile), detail: exists(ctx.root, testFile) ? testFile : "rule test file missing" }];
-}
-
 function activeCheck(def: RuleDef, configured: Readonly<Record<string, unknown>> | null): Check {
   const severity = configured === null ? null : severityOf(configured[def.name]);
   return { name: `${def.name} active in ESLint`, ok: severity !== null && severity !== "off", detail: severity === null ? "eslint --print-config failed; fix the ESLint config" : `eslint resolves it as ${severity}` };
@@ -118,7 +112,7 @@ function probeCheck(ctx: Ctx, def: RuleDef): readonly Check[] {
 }
 
 function ruleChecks(ctx: Ctx, def: RuleDef, state: RulesState, configured: Readonly<Record<string, unknown>> | null): readonly Check[] {
-  return [registeredCheck(def, state), ...testCheck(ctx, def), activeCheck(def, configured), ...probeCheck(ctx, def)];
+  return [registeredCheck(def, state), activeCheck(def, configured), ...probeCheck(ctx, def)];
 }
 
 export function verifyEslintRules(ctx: Ctx, defs: readonly RuleDef[]): readonly Check[] {
