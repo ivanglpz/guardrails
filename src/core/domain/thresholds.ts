@@ -9,5 +9,6 @@ export const THRESHOLDS = {
   routeLines: { value: 60, why: "A route file only wires data to a view; this leaves room for imports, metadata and one fetch." },
   apiRouteLines: { value: 40, why: "A handler parses the request, calls a service and returns; more is business logic that belongs in a service." },
   inlineStyleProperties: { value: 2, why: "One or two dynamic values (opacity, transform) are legitimate inline; a third means a static style that belongs in StyleSheet.create." },
+  repairAttempts: { value: 3, why: "Three fix-push-recheck rounds cover a real mistake and its knock-on failures; a fourth red run means the agent is guessing and a human should look." },
   recurringRuns: { value: 3, why: "A rule violated in three separate checks is a pattern, not a slip." },
 } as const satisfies Readonly<Record<string, Threshold>>;

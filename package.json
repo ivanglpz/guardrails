@@ -19,13 +19,14 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "self-check": "pnpm run build && node dist/cli.js self-check --offline",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.16.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

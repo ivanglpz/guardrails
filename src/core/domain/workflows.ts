@@ -2,12 +2,49 @@ import type { Profile } from "./types.js";
 
 export const CI_FILE = ".github/workflows/guardrails-ci.yml";
 export const CI_JOB = "check";
+export const STATUS_JOB = "status";
 
 export interface CiPlan {
   readonly setup: readonly string[];
   readonly steps: readonly string[];
   readonly cliCheck: string;
+  readonly cliStatus: string;
   readonly dependabot: readonly { readonly ecosystem: string; readonly directory: string }[];
+}
+
+const CHECKOUT_FULL: readonly string[] = ["      - uses: actions/checkout@v4", "        with:", "          fetch-depth: 0"];
+
+export function statusJob(plan: CiPlan): readonly string[] {
+  return [
+    "",
+    `  ${STATUS_JOB}:`,
+    `    needs: ${CI_JOB}`,
+    "    if: ${{ always() && github.event_name == 'pull_request' }}",
+    "    runs-on: ubuntu-latest",
+    "    timeout-minutes: 10",
+    "    permissions:",
+    "      contents: read",
+    "      actions: read",
+    "      checks: read",
+    "      pull-requests: write",
+    "    steps:",
+    "      - uses: actions/checkout@v4",
+    ...plan.setup,
+    "      - env:",
+    "          GH_TOKEN: ${{ github.token }}",
+    `        run: ${plan.cliStatus} --pr \${{ github.event.pull_request.number }} > guardrails-diagnostics.json`,
+    "      - if: ${{ always() }}",
+    "        uses: actions/upload-artifact@v4",
+    "        with:",
+    "          name: guardrails-diagnostics",
+    "          path: guardrails-diagnostics.json",
+    "          if-no-files-found: ignore",
+  ];
+}
+
+export function ensureStatusJob(text: string, plan: CiPlan): string {
+  const withDepth = text.includes("fetch-depth") ? text : text.replace("      - uses: actions/checkout@v4\n      - ", `${CHECKOUT_FULL.join("\n")}\n      - `);
+  return withDepth.includes(`\n  ${STATUS_JOB}:`) ? withDepth : `${withDepth.trimEnd()}\n${statusJob(plan).join("\n")}\n`;
 }
 
 export function renderCiWorkflow(profile: Profile, plan: CiPlan): string {
@@ -31,10 +68,11 @@ export function renderCiWorkflow(profile: Profile, plan: CiPlan): string {
     "    runs-on: ubuntu-latest",
     "    timeout-minutes: 20",
     "    steps:",
-    "      - uses: actions/checkout@v4",
+    ...CHECKOUT_FULL,
     ...plan.setup,
     ...plan.steps,
     `      - run: ${plan.cliCheck}`,
+    ...statusJob(plan),
     "",
   ].join("\n");
 }
@@ -203,7 +241,7 @@ export function renderRuleset(profile: Profile): Readonly<Record<string, unknown
       },
       {
         type: "required_status_checks",
-        parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: CI_JOB }] },
+        parameters: { strict_required_status_checks_policy: true, required_status_checks: [{ context: CI_JOB }, { context: STATUS_JOB }] },
       },
     ],
   };
@@ -228,4 +266,11 @@ export function renderProtectionScript(): string {
     'gh api --method PATCH "repos/$repo" -f allow_auto_merge=true -f delete_branch_on_merge=true -f allow_squash_merge=true > /dev/null',
     "",
   ].join("\n");
+}
+
+export function ensureCiStep(text: string, step: string, anchor: string): string {
+  const lines = text.split("\n");
+  if (lines.some((line) => line.trim() === step.trim())) return text;
+  const at = lines.findIndex((line) => line.includes(anchor));
+  return at === -1 ? `${text.trimEnd()}\n${step}\n` : [...lines.slice(0, at), step, ...lines.slice(at)].join("\n");
 }

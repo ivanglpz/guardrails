@@ -35,6 +35,20 @@ function flowSection(g: (args: string) => string): readonly string[] {
   ];
 }
 
+function prLoopSection(g: (args: string) => string, base: string): readonly string[] {
+  return [
+    "### PR loop: CI answers, you fix",
+    "",
+    "Tests run in CI (Vitest, or Jest with jest-expo on React Native), not on your machine unless the user asks. A changed logic file needs a `.test` next to it (components and styles are exempt) and line coverage only goes up: the floor lives in `.guardrails/baseline.json`.",
+    "",
+    `1. Open the PR into \`${base}\` and push. CI runs lint, typecheck, tests and \`check\`, then the \`status\` job posts one PR comment (updated in place) with the diagnostics JSON, uploads it as the \`guardrails-diagnostics\` artifact and sets the required \`status\` check.`,
+    `2. \`${g("pr-repair --wait --json")}\`: waits for the checks, then returns \`failing[].diagnostics[]\` (\`check\`, \`file\`, \`line\`, \`rule\` or \`test\`, \`message\`, \`fix\`) and \`attempts\` (\`used\`, \`left\`). \`pr-status\` is the same read-only view.`,
+    `3. Fix every entry, run \`${g("check --json")}\` until \`verdict\` is \`clean\`, commit, push, and run \`pr-repair --wait\` again.`,
+    "4. Repeat until `verdict` is `green`, then `gh pr merge --auto --squash`.",
+    "5. `verdict` `escalate` (exit 3) means 3 repair pushes did not turn the PR green: stop, do not try a fourth, and ask the user for help with `failing[]`.",
+  ];
+}
+
 function rulesSection(base: string): readonly string[] {
   return [
     "### Rules for you",
@@ -74,7 +88,7 @@ const NEW_PACK_SECTION: readonly string[] = [
 ];
 
 export function renderAgentsBlock(profile: Profile, packs: readonly Pack[], g: (args: string) => string): string {
-  return [BLOCK_START, ...flowSection(g), "", ...packsSection(profile, packs), "", ...NEW_PACK_SECTION, "", ...rulesSection(profile.git.baseBranch), BLOCK_END, ""].join("\n");
+  return [BLOCK_START, ...flowSection(g), "", ...prLoopSection(g, profile.git.baseBranch), "", ...packsSection(profile, packs), "", ...NEW_PACK_SECTION, "", ...rulesSection(profile.git.baseBranch), BLOCK_END, ""].join("\n");
 }
 
 export function mergeAgentsMd(existing: string | null, block: string): string {

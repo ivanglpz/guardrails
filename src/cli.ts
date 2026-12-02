@@ -24,6 +24,9 @@ One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Eve
   audit                        metrics per pack: violations, suppressions without reason, rules in warn
   self-check                   check + audit in one run (tools run once, in parallel)
   agents-md                    write AGENTS.md describing this flow
+  pr-status [--pr N --wait --comment --ignore a,b --ignore-pending]
+                               failing checks of the current PR as JSON: check, file, line, rule or test, fix
+  pr-repair [--pr N --wait]    pr-status plus the attempt counter: fix, push, run again; escalates after 3
 
 Global flags: --json  --cwd <dir>  -h   (audit, self-check: --offline skips the GitHub query)
 Exit codes: 0 ok, 1 findings, 2 usage, 3 precondition/conflict/missing dependency, 4 verification failed.

@@ -35,6 +35,9 @@
         "required_status_checks": [
           {
             "context": "check"
+          },
+          {
+            "context": "status"
           }
         ]
       }

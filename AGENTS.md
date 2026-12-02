@@ -28,6 +28,16 @@ You write code; this repo's tooling decides if it is correct. Never judge your o
 
 Errors in JSON look like `{ ok: false, error: { code, message, file, rule, fix } }`: change `file` as `fix` says.
 
+### PR loop: CI answers, you fix
+
+Tests run in CI (Vitest, or Jest with jest-expo on React Native), not on your machine unless the user asks. A changed logic file needs a `.test` next to it (components and styles are exempt) and line coverage only goes up: the floor lives in `.guardrails/baseline.json`.
+
+1. Open the PR into `main` and push. CI runs lint, typecheck, tests and `check`, then the `status` job posts one PR comment (updated in place) with the diagnostics JSON, uploads it as the `guardrails-diagnostics` artifact and sets the required `status` check.
+2. `pnpm exec guardrails pr-repair --wait --json`: waits for the checks, then returns `failing[].diagnostics[]` (`check`, `file`, `line`, `rule` or `test`, `message`, `fix`) and `attempts` (`used`, `left`). `pr-status` is the same read-only view.
+3. Fix every entry, run `pnpm exec guardrails check --json` until `verdict` is `clean`, commit, push, and run `pr-repair --wait` again.
+4. Repeat until `verdict` is `green`, then `gh pr merge --auto --squash`.
+5. `verdict` `escalate` (exit 3) means 3 repair pushes did not turn the PR green: stop, do not try a fourth, and ask the user for help with `failing[]`.
+
 ### Packs
 
 The core (detect, plan, apply, check, audit, add-rule) knows no language: it asks the active packs for constraints, tools, hooks and CI steps. Active here: `js-ts` (confidence 1), `node` (confidence 1). Packs stack through `extends`; each declares its own constraint catalog.

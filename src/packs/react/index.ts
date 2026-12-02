@@ -1,5 +1,6 @@
 import { definePack } from "../../core/domain/pack-defaults.js";
 import type { Detection } from "../../core/domain/pack.js";
+import { VITEST_SPEC } from "../js-ts/domain/testing.js";
 import { eslintConstraint } from "../js-ts/app/eslint-constraints.js";
 import { fixesOf } from "../js-ts/domain/catalog-specs.js";
 import { dependenciesOf, installedVersion } from "../js-ts/domain/profile.js";
@@ -26,5 +27,6 @@ export const reactPack = definePack({
   },
   constraints: REACT_SPECS.map(eslintConstraint),
   fixes: fixesOf(REACT_SPECS),
+  testing: VITEST_SPEC,
   describe: (profile) => [`react ${reactOf(profile).version ?? "?"}, compiler ${reactOf(profile).compiler ? "on" : "off"}, tanstack query ${reactOf(profile).tanstackQuery ? "yes" : "no"}`],
 });

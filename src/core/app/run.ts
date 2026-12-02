@@ -11,6 +11,7 @@ import { applyCommand } from "./commands/apply.js";
 import { auditCommand } from "./commands/audit.js";
 import { checkCommand } from "./commands/check.js";
 import { detectCommand } from "./commands/detect.js";
+import { prRepairCommand, prStatusCommand } from "./commands/pr-status.js";
 import { planCommand } from "./commands/plan.js";
 import { initCommand } from "./commands/init.js";
 import { learnCommand } from "./commands/learn.js";
@@ -29,6 +30,8 @@ const HANDLERS: Readonly<Record<Exclude<ParsedArgs["command"], "help">, Handler>
   "self-check": selfCheckCommand,
   init: initCommand,
   learn: learnCommand,
+  "pr-status": prStatusCommand,
+  "pr-repair": prRepairCommand,
 };
 
 export async function runCommand(args: ParsedArgs, registry: readonly Pack[]): Promise<Result<CommandOutput, AppError>> {

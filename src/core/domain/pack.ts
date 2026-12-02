@@ -48,6 +48,15 @@ export interface HookFragments {
   claudeEdit(profile: Profile): string;
 }
 
+export interface TestingSpec {
+  readonly runner: "vitest" | "jest";
+  readonly packages: readonly string[];
+  readonly configFile: string;
+  readonly script: string;
+  readonly coverageSummary: string;
+  config(profile: Profile): string;
+}
+
 export interface Skipped {
   readonly tool: string;
   readonly reason: string;
@@ -87,6 +96,7 @@ export interface Pack {
   readonly constraints: readonly Constraint[];
   readonly fixes: Readonly<Record<string, string>>;
   readonly signals?: readonly Signal[];
+  readonly testing?: TestingSpec;
   readonly tools: Tools;
   readonly commands: Commands | null;
   readonly ci: CiContribution | null;

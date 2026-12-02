@@ -4,6 +4,7 @@ import { analyzeJsTs } from "./app/analysis.js";
 import { JS_TS_BOOTSTRAP } from "./app/bootstrap.js";
 import { eslintConstraint, unusedDisableDirectives } from "./app/eslint-constraints.js";
 import { exactDeps, pkgScripts, tsStrictMax } from "./app/project.js";
+import { testsConstraint } from "./app/tests.js";
 import { JS_TS_CI, JS_TS_COMMANDS } from "./domain/ci.js";
 import { fixesOf, JS_TS_SPECS } from "./domain/catalog-specs.js";
 import { jsTs } from "./domain/data.js";
@@ -11,6 +12,7 @@ import { JS_TS_SIGNALS } from "./domain/signals.js";
 import { JS_TS_HOOKS } from "./domain/hooks.js";
 import { JS_TS_PROBE, deriveJsTs, describeJsTs } from "./domain/profile.js";
 import { packageRunCommand } from "./domain/profile-pure.js";
+import { VITEST_SPEC } from "./domain/testing.js";
 
 const script = (name: "lint" | "typecheck" | "test"): ToolAdapter["command"] => (profile) => {
   const data = jsTs(profile);
@@ -33,7 +35,7 @@ export const jsTsPack: Pack = {
   probe: JS_TS_PROBE,
   detect,
   profile: (facts) => ({ ...deriveJsTs(facts) }),
-  constraints: [pkgScripts, tsStrictMax, ...JS_TS_SPECS.map(eslintConstraint), unusedDisableDirectives, exactDeps],
+  constraints: [pkgScripts, tsStrictMax, ...JS_TS_SPECS.map(eslintConstraint), unusedDisableDirectives, exactDeps, testsConstraint],
   fixes: fixesOf(JS_TS_SPECS),
   signals: JS_TS_SIGNALS,
   tools: {
@@ -45,6 +47,7 @@ export const jsTsPack: Pack = {
   commands: JS_TS_COMMANDS,
   ci: JS_TS_CI,
   hooks: { ...JS_TS_HOOKS, bootstrap: JS_TS_BOOTSTRAP },
+  testing: VITEST_SPEC,
   analyze: analyzeJsTs,
   addRule: addRuleJsTs,
   describe: (profile) => describeJsTs(jsTs(profile)),

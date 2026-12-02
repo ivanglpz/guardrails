@@ -12,6 +12,8 @@ import {
   renderAutoMergeWorkflow,
   renderCiWorkflow,
   renderDependabot,
+  STATUS_JOB,
+  ensureStatusJob,
   renderPostMergeWorkflow,
   renderPrTemplate,
   renderProtectionScript,
@@ -72,6 +74,32 @@ export const ciWorkflow: Constraint = {
     noEscapes(root, CI_FILE),
     { name: "job check runs guardrails check --json", ok: (readText(root, CI_FILE) ?? "").includes("guardrails check --json"), detail: CI_FILE },
   ],
+};
+
+const statusInstalled = (root: string): boolean => (readText(root, CI_FILE) ?? "").includes(`\n  ${STATUS_JOB}:`);
+
+export const prFeedback: Constraint = {
+  id: "pr-feedback",
+  title: "PR diagnostics: one updating comment, a JSON artifact and a required `status` check",
+  layer: "ci",
+  why: "The agent reads what failed in the PR as structured JSON (file, line, rule or test, fix) instead of scrolling logs, and the final state is a required check.",
+  notApplicable: () => null,
+  requires: (profile, packs) => commandsOf(packs)?.cliRequirement(profile) ?? [],
+  isInstalled: ({ root }) => statusInstalled(root),
+  install: (ctx) => {
+    const text = readText(ctx.root, CI_FILE);
+    return text === null
+      ? err(appError("not-applicable", `${CI_FILE} does not exist`, { file: CI_FILE, rule: "pr-feedback", fix: "Run `guardrails apply ci-workflow` first; it already includes the status job." }))
+      : installed([writeManaged(ctx.root, CI_FILE, ensureStatusJob(text, ciPlan(ctx.profile, ctx.packs)))], ["Re-run `guardrails apply branch-protection` so `status` becomes a required check."]);
+  },
+  verify: ({ root }) => {
+    const text = readText(root, CI_FILE) ?? "";
+    return [
+      { name: "job status runs pr-status with --comment", ok: statusInstalled(root) && text.includes("pr-status") && text.includes("--comment"), detail: CI_FILE },
+      { name: "diagnostics uploaded as artifact", ok: text.includes("upload-artifact"), detail: "guardrails-diagnostics" },
+      noEscapes(root, CI_FILE),
+    ];
+  },
 };
 
 export const autoMerge: Constraint = {
@@ -157,4 +185,4 @@ export const branchProtection: Constraint = {
   },
 };
 
-export const GITHUB_CONSTRAINTS: readonly Constraint[] = Object.freeze([ciWorkflow, branchProtection, autoMerge, rollback, dependabot, codeowners, prTemplate]);
+export const GITHUB_CONSTRAINTS: readonly Constraint[] = Object.freeze([ciWorkflow, prFeedback, branchProtection, autoMerge, rollback, dependabot, codeowners, prTemplate]);
