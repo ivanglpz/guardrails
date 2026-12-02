@@ -1,24 +1,25 @@
 #!/usr/bin/env node
-import { appError } from "./domain/errors.js";
-import { parseCli } from "./app/args.js";
-import { emitError, emitResult } from "./app/output.js";
-import type { Emitted } from "./app/output.js";
-import { runCommand } from "./app/run.js";
-import { timed } from "./app/timing.js";
+import { appError } from "./core/domain/errors.js";
+import { parseCli } from "./core/app/args.js";
+import { emitError, emitResult } from "./core/app/output.js";
+import type { Emitted } from "./core/app/output.js";
+import { runCommand } from "./core/app/run.js";
+import { timed } from "./core/app/timing.js";
+import { PACKS } from "./packs/index.js";
 
 const HELP = `guardrails: turns repeated agent mistakes into deterministic checks.
 
 Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Every command takes --json, never prompts.
 
-  detect                       read the repo, write .guardrails/profile.json
+  detect                       read the repo, activate packs, write .guardrails/profile.json
   plan                         gaps between the repo and the constraint catalog
   apply <id> [--dry-run]       install a constraint and verify it
                                codeowners needs --owner @user; branch-protection --execute runs gh api
-  check [paths...]             eslint + tsc + exact-deps + disables: diagnostics with file, line, rule, fix
-  add-rule <name> --message ... [--selector --bad --good --files] | --promote
-                               scaffold an ESLint rule + test from a correction
-  audit                        metrics: violations, eslint-disable without reason, rules in warn
-  self-check                   check + audit in one run (eslint and tsc once, in parallel)
+  check [paths...]             every active pack's linters, typechecks and rules: diagnostics with file, line, rule, fix
+  add-rule <name> --message ... [--selector --bad --good --files --pack] | --promote
+                               scaffold a lint rule + test from a correction (the pack that owns rules)
+  audit                        metrics per pack: violations, suppressions without reason, rules in warn
+  self-check                   check + audit in one run (tools run once, in parallel)
   agents-md                    write AGENTS.md describing this flow
 
 Global flags: --json  --cwd <dir>  -h   (audit, self-check: --offline skips the GitHub query)
@@ -32,7 +33,7 @@ async function main(argv: readonly string[]): Promise<Emitted> {
   if (!parsed.ok) return emitError(argv[0] ?? "help", parsed.error, json, 0);
   if (parsed.value.command === "help") return { stdout: HELP, stderr: "", exit: 0 };
   const args = parsed.value;
-  const run = await timed(() => runCommand(args));
+  const run = await timed(() => runCommand(args, PACKS));
   return run.value.ok ? emitResult(args.command, run.value.value, args.json, run.ms) : emitError(args.command, run.value.error, args.json, run.ms);
 }
 

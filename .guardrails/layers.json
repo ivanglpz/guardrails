@@ -1,0 +1,34 @@
+{
+  "forbid": [
+    {
+      "files": "^src/core/",
+      "source": "^src/packs/",
+      "message": "src/core is language-agnostic: it never imports a pack. The registry is injected from src/cli.ts; add what the core needs to the Pack interface in src/core/domain/pack.ts."
+    },
+    {
+      "files": "^src/packs/js-ts/",
+      "source": "^src/packs/(node|react|react-native|nextjs)/",
+      "message": "The js-ts pack may import src/core and the packs it extends (none), nothing else. Share code through the base pack or the core."
+    },
+    {
+      "files": "^src/packs/node/",
+      "source": "^src/packs/(react|react-native|nextjs)/",
+      "message": "The node pack may import src/core and the packs it extends (js-ts), nothing else. Share code through the base pack or the core."
+    },
+    {
+      "files": "^src/packs/react/",
+      "source": "^src/packs/(node|react-native|nextjs)/",
+      "message": "The react pack may import src/core and the packs it extends (js-ts), nothing else. Share code through the base pack or the core."
+    },
+    {
+      "files": "^src/packs/react-native/",
+      "source": "^src/packs/(node|nextjs)/",
+      "message": "The react-native pack may import src/core and the packs it extends (react, js-ts), nothing else. Share code through the base pack or the core."
+    },
+    {
+      "files": "^src/packs/nextjs/",
+      "source": "^src/packs/(node|react-native)/",
+      "message": "The nextjs pack may import src/core and the packs it extends (react, js-ts), nothing else. Share code through the base pack or the core."
+    }
+  ]
+}

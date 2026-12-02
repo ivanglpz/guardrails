@@ -85,27 +85,87 @@
       "options": [
         [
           {
-            "files": "^src/domain/",
+            "files": "^(src/core|src/packs/js-ts)/domain/",
             "forbid": [
               {
-                "source": "^src/(app|infra)/",
+                "source": "^(src/core|src/packs/js-ts)/(app|infra)/",
                 "allowTypeImports": false,
-                "message": "src/domain is pure: it may import only other src/domain files and node:path. Move the I/O to src/infra and call it from src/app."
+                "message": "A domain folder is pure: it may import only domain files and node:path. Move the I/O to the infra folder and call it from app."
               },
               {
                 "source": "^node:(fs|fs/promises|child_process|os|process|net|http|https)$",
                 "allowTypeImports": false,
-                "message": "src/domain is pure: it may import only other src/domain files and node:path. Move the I/O to src/infra and call it from src/app."
+                "message": "A domain folder is pure: it may import only domain files and node:path. Move the I/O to the infra folder and call it from app."
               }
             ]
           },
           {
-            "files": "^src/infra/",
+            "files": "^(src/core|src/packs/js-ts)/infra/",
             "forbid": [
               {
-                "source": "^src/app/",
+                "source": "^(src/core|src/packs/js-ts)/app/",
                 "allowTypeImports": false,
-                "message": "src/infra is the thin I/O edge: it may import src/domain but never src/app. Move the orchestration to src/app."
+                "message": "An infra folder is the thin I/O edge: it may import domain but never app. Move the orchestration to the app folder."
+              }
+            ]
+          },
+          {
+            "files": "^src/core/",
+            "forbid": [
+              {
+                "source": "^src/packs/",
+                "allowTypeImports": false,
+                "message": "src/core is language-agnostic: it never imports a pack. The registry is injected from src/cli.ts; add what the core needs to the Pack interface in src/core/domain/pack.ts."
+              }
+            ]
+          },
+          {
+            "files": "^src/packs/js-ts/",
+            "forbid": [
+              {
+                "source": "^src/packs/(node|react|react-native|nextjs)/",
+                "allowTypeImports": false,
+                "message": "The js-ts pack may import src/core and the packs it extends (none), nothing else. Share code through the base pack or the core."
+              }
+            ]
+          },
+          {
+            "files": "^src/packs/node/",
+            "forbid": [
+              {
+                "source": "^src/packs/(react|react-native|nextjs)/",
+                "allowTypeImports": false,
+                "message": "The node pack may import src/core and the packs it extends (js-ts), nothing else. Share code through the base pack or the core."
+              }
+            ]
+          },
+          {
+            "files": "^src/packs/react/",
+            "forbid": [
+              {
+                "source": "^src/packs/(node|react-native|nextjs)/",
+                "allowTypeImports": false,
+                "message": "The react pack may import src/core and the packs it extends (js-ts), nothing else. Share code through the base pack or the core."
+              }
+            ]
+          },
+          {
+            "files": "^src/packs/react-native/",
+            "forbid": [
+              {
+                "source": "^src/packs/(node|nextjs)/",
+                "allowTypeImports": false,
+                "message": "The react-native pack may import src/core and the packs it extends (react, js-ts), nothing else. Share code through the base pack or the core."
+              }
+            ]
+          },
+          {
+            "files": "^src/packs/nextjs/",
+            "forbid": [
+              {
+                "source": "^src/packs/(node|react-native)/",
+                "allowTypeImports": false,
+                "message": "The nextjs pack may import src/core and the packs it extends (react, js-ts), nothing else. Share code through the base pack or the core."
               }
             ]
           }

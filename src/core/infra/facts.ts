@@ -1,0 +1,61 @@
+import { basename } from "node:path";
+import { CORE_PROBE, mergeProbes } from "../domain/facts.js";
+import type { Facts, GitFacts, Probe } from "../domain/facts.js";
+import type { JsonObject } from "../domain/types.js";
+import { exists, listDir, readJsonRecord, readText } from "./fs.js";
+import { runSync } from "./exec.js";
+
+function git(root: string, args: readonly string[]): string | null {
+  const result = runSync("git", args, root);
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+function baseBranchOf(root: string): string {
+  const head = git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
+  if (head !== null && head.startsWith("origin/")) return head.slice("origin/".length);
+  return ["main", "master"].find((name) => git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`]) !== null) ?? "main";
+}
+
+export function readGitFacts(root: string): GitFacts {
+  if (git(root, ["rev-parse", "--git-dir"]) === null) return { isRepo: false, hooksPath: null, baseBranch: "main", originUrl: null };
+  const hooks = git(root, ["config", "--get", "core.hooksPath"]);
+  return { isRepo: true, hooksPath: hooks === null || hooks === "" ? null : hooks, baseBranch: baseBranchOf(root), originUrl: git(root, ["remote", "get-url", "origin"]) };
+}
+
+const SKIPPED_DIRS: readonly string[] = ["node_modules", ".git", "dist", "build", ".next"];
+
+function dirsUnder(root: string, rel: string, depth: number): readonly string[] {
+  if (depth === 0) return [];
+  return listDir(root, rel)
+    .filter((name) => !SKIPPED_DIRS.includes(name) && !name.includes("."))
+    .map((name) => `${rel}/${name}`)
+    .flatMap((child) => [child, ...dirsUnder(root, child, depth - 1)]);
+}
+
+function jsonEntries(root: string, paths: readonly string[]): Readonly<Record<string, JsonObject>> {
+  return Object.fromEntries(paths.flatMap((path) => {
+    const value = readJsonRecord(root, path);
+    return value === null ? [] : [[path, value] as const];
+  }));
+}
+
+function textEntries(root: string, paths: readonly string[]): Readonly<Record<string, string>> {
+  return Object.fromEntries(paths.flatMap((path) => {
+    const value = readText(root, path);
+    return value === null ? [] : [[path, value] as const];
+  }));
+}
+
+export function readFacts(root: string, packProbes: readonly Probe[]): Facts {
+  const probe = mergeProbes([CORE_PROBE, ...packProbes]);
+  return {
+    rootName: basename(root),
+    topLevel: listDir(root, "."),
+    present: probe.paths.filter((path) => exists(root, path)),
+    json: jsonEntries(root, probe.json),
+    text: textEntries(root, probe.text),
+    tree: probe.tree.flatMap((entry) => exists(root, entry.root) ? [entry.root, ...dirsUnder(root, entry.root, entry.depth)] : []),
+    workflows: listDir(root, ".github/workflows").filter((file) => /\.ya?ml$/.test(file)),
+    git: readGitFacts(root),
+  };
+}
