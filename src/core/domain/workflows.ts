@@ -229,3 +229,10 @@ export function renderProtectionScript(): string {
     "",
   ].join("\n");
 }
+
+export function ensureCiStep(text: string, step: string, anchor: string): string {
+  const lines = text.split("\n");
+  if (lines.some((line) => line.trim() === step.trim())) return text;
+  const at = lines.findIndex((line) => line.includes(anchor));
+  return at === -1 ? `${text.trimEnd()}\n${step}\n` : [...lines.slice(0, at), step, ...lines.slice(at)].join("\n");
+}

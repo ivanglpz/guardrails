@@ -2,8 +2,11 @@ import { definePack } from "../../core/domain/pack-defaults.js";
 import type { Detection } from "../../core/domain/pack.js";
 import { eslintConstraint } from "../js-ts/app/eslint-constraints.js";
 import { fixesOf } from "../js-ts/domain/catalog-specs.js";
+import { jsTs } from "../js-ts/domain/data.js";
+import { packageRunCommand } from "../js-ts/domain/profile-pure.js";
 import { dependenciesOf, packageField } from "../js-ts/domain/profile.js";
 import { REACT_NATIVE_SPECS } from "./domain/specs.js";
+import { JEST_EXPO_SPEC } from "./domain/testing.js";
 
 const expoRoutes: readonly string[] = ["**/app/**/{_layout,index,+not-found,+html}.{ts,tsx}", "**/app/**/*.{ts,tsx}"];
 
@@ -24,6 +27,7 @@ export const reactNativePack = definePack({
   },
   constraints: REACT_NATIVE_SPECS.map(eslintConstraint),
   fixes: fixesOf(REACT_NATIVE_SPECS),
-  tools: { linter: null, typecheck: null, formatter: null, test: { id: "jest", command: () => null } },
+  tools: { linter: null, typecheck: null, formatter: null, test: { id: "jest", command: (profile) => (jsTs(profile).scripts.test ? packageRunCommand(jsTs(profile).packageManager, "test") : null) } },
+  testing: JEST_EXPO_SPEC,
   describe: () => ["native rules active"],
 });
