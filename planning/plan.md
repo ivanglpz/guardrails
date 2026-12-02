@@ -53,7 +53,7 @@ Reglas en `eslint/guardrails/` (plugin `guardrails`, niveles en `rules.json`, un
 | no-console | lint | core `no-console` |
 | max-complexity, max-function-length | lint | core `complexity` (10), `max-lines-per-function` (40) |
 | no-mutation | lint | reglas propias: `no-mutating-array-methods` (kit, tipada), `no-member-assignment` (props, argumentos, objetos), `no-delete`; core `no-param-reassign` con props |
-| readonly-by-default | lint | `@typescript-eslint/prefer-readonly` + `prefer-readonly-parameter-types` solo si el repo lo tolera (tipada) |
+| readonly-by-default | lint | `@typescript-eslint/prefer-readonly` (tipada). `prefer-readonly-parameter-types` queda fuera de la v1: es demasiado ruidosa para subirla a error con 0 violaciones |
 | require-disable-reason | lint | regla propia (kit) |
 | unused-disable-directives | lint | `reportUnusedDisableDirectives: error` |
 | no-default-export | lint | regla propia (kit), excepto rutas y configs |
@@ -84,13 +84,13 @@ Regla para el agente (AGENTS.md): siempre rama `type/kebab` + PR, nunca push a l
 1. chore/scaffold: hecho.
 2. feat/core-output: hecho.
 3. feat/detect-command: hecho.
-4. feat/catalog-and-plan: infraestructura ESLint (plugin, rules.json, config.mjs, wiring), catálogo y `plan`.
-5. feat/apply-command: `apply` con verificación por sonda y violaciones existentes.
-6. feat/check-command: `check` con diagnostics accionables y hook de Claude con lint+typecheck.
-7. feat/github-layer: ci completo, auto-merge, rollback, dependabot, CODEOWNERS, plantilla de PR, script de branch-protection (sin ejecutar).
-8. feat/add-rule-command: esqueleto de regla + test + violaciones; `--promote`.
-9. feat/audit-command: métricas + protección de rama.
-10. docs/agents-md: AGENTS.md generado (detect, plan, apply, check, audit), README.
+4. feat/catalog-and-plan (hecho): infraestructura ESLint (plugin, rules.json, config.mjs, wiring), catálogo y `plan`.
+5. feat/apply-command (hecho): `apply` con verificación por sonda y violaciones existentes.
+6. feat/check-command (hecho): `check` con diagnostics accionables y hook de Claude con lint+typecheck.
+7. feat/github-layer (hecho): ci completo, auto-merge, rollback, dependabot, CODEOWNERS, plantilla de PR, script de branch-protection (sin ejecutar).
+8. feat/add-rule-command (hecho): esqueleto de regla + test + violaciones; `--promote`.
+9. feat/audit-command (hecho): métricas + protección de rama.
+10. docs/agents-md (hecho): AGENTS.md generado (detect, plan, apply, check, audit), README.
 
 Verificación: `pnpm typecheck` y `pnpm lint`. Tests Vitest de lógica pura escritos, no ejecutados salvo petición. Los tests de reglas (`*.test.mjs`) se generan en el repo destino y los corre `add-rule`/`check`, no yo.
 PR contra main: solo cuando Ivan lo pida (no hay remoto).

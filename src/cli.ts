@@ -5,12 +5,15 @@ import { emitError, emitResult } from "./output.js";
 
 const HELP = `guardrails: turns repeated agent mistakes into deterministic checks.
 
-Flow: detect -> plan -> apply <id> -> audit. Every command takes --json, never prompts.
+Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Every command takes --json, never prompts.
 
   detect                       read the repo, write .guardrails/profile.json
   plan                         gaps between the repo and the constraint catalog
   apply <id> [--dry-run]       install a constraint and verify it
-  add-rule <name> [flags]      scaffold an ESLint rule + test from a correction
+                               codeowners needs --owner @user; branch-protection --execute runs gh api
+  check [paths...]             eslint + tsc + exact-deps + disables: diagnostics with file, line, rule, fix
+  add-rule <name> --message ... [--selector --bad --good --files] | --promote
+                               scaffold an ESLint rule + test from a correction
   audit                        metrics: violations, eslint-disable without reason, rules in warn
   agents-md                    write AGENTS.md describing this flow
 
