@@ -77,6 +77,18 @@
         10
       ]
     },
+    "guardrails/env-through-config": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "ignores": [
+        "**/config/**",
+        "**/*.config.{ts,js,mjs,cjs}",
+        "**/env.{ts,js,mjs}",
+        "**/config.{ts,js,mjs}"
+      ]
+    },
     "guardrails/import-boundaries": {
       "level": "error",
       "files": [
@@ -211,12 +223,30 @@
         "src/**/*.{ts,tsx}"
       ]
     },
+    "guardrails/no-module-cache": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ]
+    },
     "guardrails/no-mutating-array-methods": {
       "level": "error",
       "files": [
         "src/**/*.{ts,tsx}"
       ],
       "typed": true
+    },
+    "guardrails/no-process-exit": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "ignores": [
+        "**/cli.{ts,js,mjs}",
+        "**/bin/**",
+        "**/main.{ts,js,mjs}",
+        "**/server.{ts,js,mjs}"
+      ]
     },
     "guardrails/require-disable-reason": {
       "level": "error",

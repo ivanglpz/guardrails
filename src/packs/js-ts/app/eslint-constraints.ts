@@ -1,4 +1,4 @@
-import { OWN_PREFIX } from "../domain/catalog-specs.js";
+import { OWN_PREFIX, sampleFile } from "../domain/catalog-specs.js";
 import type { EslintSpec, RuleDef } from "../domain/catalog-specs.js";
 import { UNUSED_DIRECTIVE_RULE, severityOf, violationsOf } from "../domain/eslint-output.js";
 import type { LintOutcome } from "../domain/eslint-output.js";
@@ -21,7 +21,9 @@ function baseNotApplicable(profile: Profile): string | null {
   return jsTs(profile).eslint.config !== null && !jsTs(profile).eslint.flat ? "legacy .eslintrc config; guardrails needs ESLint flat config (eslint.config.*)" : null;
 }
 
-function probeFilename(profile: Profile): string {
+function probeFilename(profile: Profile, def?: RuleDef): string {
+  const scoped = def?.files?.(profile)[0];
+  if (scoped !== undefined) return sampleFile(scoped);
   const first = jsTs(profile).paths.sourceGlobs[0];
   return `${first === undefined ? "." : (first.split("/**")[0] ?? ".")}/__guardrails_probe__.ts`;
 }
@@ -109,7 +111,7 @@ function activeCheck(def: RuleDef, configured: Readonly<Record<string, unknown>>
 
 function probeCheck(ctx: Ctx, def: RuleDef): readonly Check[] {
   if (def.probe === undefined || !hasEslint(ctx.root)) return [];
-  const probe = probeRules(ctx.root, probeFilename(ctx.profile), def.probe);
+  const probe = probeRules(ctx.root, probeFilename(ctx.profile, def), def.probe);
   if (!probe.usable) return [];
   return [{ name: `${def.name} fires on a violating snippet`, ok: probe.rules.has(def.name), detail: probe.rules.has(def.name) ? "probe reported the rule" : "probe did not report the rule" }];
 }
@@ -121,8 +123,9 @@ function ruleChecks(ctx: Ctx, def: RuleDef, state: RulesState, configured: Reado
 export function verifyEslintRules(ctx: Ctx, defs: readonly RuleDef[]): readonly Check[] {
   const state = readState(ctx.root);
   if (!state.ok) return [{ name: RULES_JSON, ok: false, detail: state.error.message }];
-  const configured = hasEslint(ctx.root) ? printConfigRules(ctx.root, probeFilename(ctx.profile)) : null;
-  return defs.flatMap((def) => ruleChecks(ctx, def, state.value, configured));
+  const files = [...new Set(defs.map((def) => probeFilename(ctx.profile, def)))];
+  const configs = Object.fromEntries(files.map((file) => [file, hasEslint(ctx.root) ? printConfigRules(ctx.root, file) : null]));
+  return defs.flatMap((def) => ruleChecks(ctx, def, state.value, configs[probeFilename(ctx.profile, def)] ?? null));
 }
 
 export function eslintConstraint(spec: EslintSpec): Constraint {

@@ -5,6 +5,7 @@ import { renderPluginIndex, wireConfigText } from "./eslint-state.js";
 import { parseTscOutput } from "./diagnostics-js.js";
 import { renderRule, renderRuleTest } from "./rule-templates.js";
 import { JS_TS_CI } from "./ci.js";
+import { boundaryOptions, sampleFile } from "./catalog-specs.js";
 import { EMPTY_JS_TS } from "./data.js";
 import type { Profile } from "../../../core/domain/types.js";
 
@@ -86,5 +87,21 @@ describe("js-ts CI contribution", () => {
 
   it("declares the npm ecosystem for Dependabot", () => {
     expect(JS_TS_CI.dependabot(profile)).toEqual([{ ecosystem: "npm", directory: "/" }]);
+  });
+});
+
+describe("sampleFile", () => {
+  it("turns a glob into a concrete path the glob matches", () => {
+    expect(sampleFile("**/app/**/route.{ts,tsx}")).toBe("app/route.ts");
+    expect(sampleFile("**/pages/api/**/*.{ts,tsx}")).toBe("pages/api/__guardrails_probe__.ts");
+  });
+});
+
+describe("boundaryOptions", () => {
+  const layered: Profile = { ...profile, stack: { "js-ts": { ...EMPTY_JS_TS, paths: { ...EMPTY_JS_TS.paths, layerRoots: ["src/core", "src/packs/js-ts"] }, layerRules: [{ files: "^src/core/", source: "^src/packs/", message: "no packs" }] } } };
+
+  it("keeps domain pure and infra below app across every layer root, plus the custom rules", () => {
+    const entries = boundaryOptions(layered)[0] as readonly { files: string }[];
+    expect(entries.map((entry) => entry.files)).toEqual(["^(src/core|src/packs/js-ts)/domain/", "^(src/core|src/packs/js-ts)/infra/", "^src/core/"]);
   });
 });

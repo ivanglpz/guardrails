@@ -26,9 +26,21 @@ You write code; this repo's tooling decides if it is correct. Never judge your o
 
 Errors in JSON look like `{ ok: false, error: { code, message, file, rule, fix } }`: change `file` as `fix` says.
 
+### Packs
+
+The core (detect, plan, apply, check, audit, add-rule) knows no language: it asks the active packs for constraints, tools, hooks and CI steps. Active here: `js-ts` (confidence 1), `node` (confidence 1). Packs stack through `extends`; each declares its own constraint catalog.
+- `js-ts`: JavaScript and TypeScript: strict tsconfig, ESLint with the guardrails plugin, immutability, no any, no comments
+- `node`: Node backends and CLIs: env read only in config, process.exit only at the entry point, no shared mutable module state
+
+### Adding a pack for another language (Python, Go)
+
+A new ecosystem is one folder, `src/packs/<id>/`, that exports a `Pack` (`src/core/domain/pack.ts`) and one line in `src/packs/index.ts`. `detect(facts)` returns a confidence from the files named in `probe` (`pyproject.toml`, `go.mod`) and `profile(facts)` returns the facts the rest of the pack needs. `constraints` is the pack's own catalog (ruff or golangci-lint rules, mypy strict or `go vet`, an immutability rule, a layer-limit rule), each with `install`, `verify` and a test. `tools` names the linter, typecheck, formatter and test adapters, and `analyze` runs them and returns diagnostics in the shared `{ file, line, rule, message, fix }` shape. `commands` says how to install and run things (`uv add --dev`, `go install`), `hooks` supplies the shell fragments for pre-commit and the Claude edit hook, and `ci` supplies the setup and check steps and the Dependabot ecosystem.
+
+The core never imports a pack, so adding one cannot break another: `import-boundaries` enforces it. Reuse a base pack with `extends` (a Django pack would extend `python`) so shared constraints are declared once, and keep `domain` pure with I/O in `infra`, as every pack does. Nothing in `src/core` changes: `detect` activates the pack when its confidence is at least 0.5, `plan` and `apply` list its constraints, and `check` and `audit` run its `analyze`. This is documented, not implemented: there is no Python or Go pack in the repo.
+
 ### Rules for you
 
-- Do not silence a failing check: no `eslint-disable`, `@ts-ignore`, `any`, `--no-verify`, or lowering a rule from `error` to `warn`. Change the code until the check passes.
+- Do not silence a failing check: no suppression comments (`eslint-disable`, `@ts-ignore`), no `any`, no `--no-verify`, no lowering a rule from `error` to `warn`. Change the code until the check passes.
 - A rule you cannot satisfy is a rule to discuss with the user, not to bypass.
 - Always work on a branch `type/kebab-case` and open a PR into `main`. Never push to `main`; never force-push.
 - Merge only through `gh pr merge --auto --squash`: it waits for every required check to be green.
@@ -36,8 +48,8 @@ Errors in JSON look like `{ ok: false, error: { code, message, file, rule, fix }
 
 ### Layers, closest to you first
 
-1. Claude hook (`.claude/hooks/guardrails-check.sh`): lint and typecheck after every edit; its stderr is the fix list.
-2. `.githooks/pre-commit`: eslint on staged files and typecheck.
+1. Claude hook (`.claude/hooks/guardrails-check.sh`): linters and typechecks after every edit; its stderr is the fix list.
+2. `.githooks/pre-commit`: linters on staged files and typechecks.
 3. `.githooks/commit-msg`: Conventional Commits.
-4. CI (`.github/workflows/guardrails-ci.yml`): blocking lint, typecheck, tests, build and `guardrails check --json`.
+4. CI (`.github/workflows/guardrails-ci.yml`): blocking linters, typechecks, tests, build and `guardrails check --json`.
 <!-- guardrails:end -->

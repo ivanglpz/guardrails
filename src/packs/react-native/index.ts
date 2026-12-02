@@ -1,0 +1,29 @@
+import { definePack } from "../../core/domain/pack-defaults.js";
+import type { Detection } from "../../core/domain/pack.js";
+import { eslintConstraint } from "../js-ts/app/eslint-constraints.js";
+import { fixesOf } from "../js-ts/domain/catalog-specs.js";
+import { dependenciesOf, packageField } from "../js-ts/domain/profile.js";
+import { REACT_NATIVE_SPECS } from "./domain/specs.js";
+
+const expoRoutes: readonly string[] = ["**/app/**/{_layout,index,+not-found,+html}.{ts,tsx}", "**/app/**/*.{ts,tsx}"];
+
+export const reactNativePack = definePack({
+  id: "react-native",
+  title: "React Native and Expo: StyleSheet over heavy inline styles, virtualized lists, no logic in JSX, no web or Node imports",
+  extends: ["react"],
+  probe: { paths: ["app.json", "app.config.ts", "app.config.js", "eas.json"], json: ["app.json"], text: [], tree: [] },
+  detect: (facts): Detection => {
+    const deps = dependenciesOf(facts);
+    const evidence = ["react-native", "expo"].filter((name) => deps.has(name));
+    return { confidence: evidence.length > 0 ? 1 : 0, evidence };
+  },
+  profile: (facts) => {
+    const deps = dependenciesOf(facts);
+    const expo = deps.has("expo");
+    return { expo, expoRouter: deps.has("expo-router"), main: packageField(facts, "main") ?? null, routeGlobs: expo && deps.has("expo-router") ? expoRoutes : [] };
+  },
+  constraints: REACT_NATIVE_SPECS.map(eslintConstraint),
+  fixes: fixesOf(REACT_NATIVE_SPECS),
+  tools: { linter: null, typecheck: null, formatter: null, test: { id: "jest", command: () => null } },
+  describe: () => ["native rules active"],
+});

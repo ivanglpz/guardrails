@@ -165,3 +165,11 @@ export const JS_TS_SPECS: readonly EslintSpec[] = Object.freeze([
 ]);
 
 export const fixesOf = (specs: readonly EslintSpec[]): Readonly<Record<string, string>> => Object.fromEntries(specs.flatMap((spec) => spec.rules.map((rule) => [rule.name, rule.fix] as const)));
+
+export function sampleFile(glob: string): string {
+  return glob
+    .replace(/^\*\*\//, "")
+    .replace(/\/\*\*\//g, "/")
+    .replace(/\{([^},]+)[^}]*\}/g, "$1")
+    .replace(/\*/g, "__guardrails_probe__");
+}

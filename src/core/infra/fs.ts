@@ -7,7 +7,18 @@ import { err, ok } from "../domain/result.js";
 import type { Result } from "../domain/result.js";
 import type { Change, JsonObject } from "../domain/types.js";
 
-const reads = new Map<string, string | null>();
+interface ReadCache {
+  readonly has: (key: string) => boolean;
+  readonly get: (key: string) => string | null | undefined;
+  readonly set: (key: string, value: string | null) => void;
+}
+
+function createReadCache(): ReadCache {
+  const store = new Map<string, string | null>();
+  return { has: (key) => store.has(key), get: (key) => store.get(key), set: (key, value) => void store.set(key, value) };
+}
+
+const reads = createReadCache();
 
 function keyOf(root: string, rel: string): string {
   return join(root, rel);

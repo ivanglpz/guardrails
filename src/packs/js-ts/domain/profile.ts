@@ -114,3 +114,12 @@ export function describeJsTs(data: JsTsData): readonly string[] {
     `exact deps: ${data.exactDeps.ok ? "ok" : `${data.exactDeps.loose.length} loose`}`,
   ];
 }
+
+export function dependenciesOf(facts: Facts): ReadonlySet<string> {
+  const pkg: JsonObject = facts.json["package.json"] ?? {};
+  return new Set([...Object.keys(stringRecord(pkg["dependencies"])), ...Object.keys(stringRecord(pkg["devDependencies"])), ...Object.keys(stringRecord(pkg["peerDependencies"]))]);
+}
+
+export function packageField(facts: Facts, field: string): unknown {
+  return facts.json["package.json"]?.[field];
+}
