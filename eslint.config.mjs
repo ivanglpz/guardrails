@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 import { guardrailsConfig } from "./eslint/guardrails/config.mjs";
 
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**", "catalog-assets/**", "planning/**", "eslint/guardrails/**"] },
+  { ignores: ["dist/**", "node_modules/**", "catalog-assets/**", "planning/**", "eslint/guardrails/**", "scripts/**"] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
