@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLogicFile, missingTests, testCandidates } from "./pr-tests.js";
+import { isLogicFile, isTypeOnly, missingTests, testCandidates } from "./pr-tests.js";
 
 describe("isLogicFile", () => {
   it("requires tests for pure logic modules", () => {
@@ -30,5 +30,14 @@ describe("testCandidates and missingTests", () => {
   it("reports only logic files without a sibling test", () => {
     const present = (path: string): boolean => path === "src/lib/a.test.ts";
     expect(missingTests(["src/lib/a.ts", "src/lib/b.ts", "src/ui/C.tsx"], present)).toEqual(["src/lib/b.ts"]);
+  });
+});
+
+describe("isTypeOnly", () => {
+  it("exempts files that only declare types", () => {
+    expect(isTypeOnly('import type { A } from "./a.js";\nexport interface B { readonly a: A }\nexport type C = B;\n')).toBe(true);
+    expect(isTypeOnly("export const x = 1;")).toBe(false);
+    expect(isTypeOnly("export function f() {}")).toBe(false);
+    expect(missingTests(["src/t.ts"], () => false, () => "export type T = string;")).toEqual([]);
   });
 });

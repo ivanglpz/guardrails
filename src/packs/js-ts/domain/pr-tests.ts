@@ -28,6 +28,8 @@ export function testCandidates(path: string): readonly string[] {
   return ["test", "spec"].flatMap((kind) => [...LOGIC_EXTENSIONS, "tsx", "jsx"].map((ext) => `${dir}${stem}.${kind}.${ext}`));
 }
 
-export function missingTests(changed: readonly string[], present: (path: string) => boolean): readonly string[] {
-  return changed.filter((path) => isLogicFile(path) && !testCandidates(path).some(present));
+export const isTypeOnly = (source: string): boolean => !/\b(function|class|const|let|var|enum)\b|=>/.test(source.replace(/^\s*import .*$/gm, ""));
+
+export function missingTests(changed: readonly string[], present: (path: string) => boolean, source: (path: string) => string = () => ""): readonly string[] {
+  return changed.filter((path) => isLogicFile(path) && !testCandidates(path).some(present) && !isTypeOnly(source(path)));
 }

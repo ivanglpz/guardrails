@@ -28,6 +28,6 @@ function coverageStep(ctx: Ctx): readonly Diagnostic[] {
 export function prRuleDiagnostics(ctx: Ctx, paths: readonly string[]): readonly Diagnostic[] {
   if (paths.length > 0) return [];
   const ref = baseRef(ctx.root, ctx.profile.git.baseBranch);
-  const missing = ref === null ? [] : missingTests(changedFiles(ctx.root, ref), (path) => exists(ctx.root, path)).map(missingTestDiagnostic);
+  const missing = ref === null ? [] : missingTests(changedFiles(ctx.root, ref), (path) => exists(ctx.root, path), (path) => readText(ctx.root, path) ?? "").map(missingTestDiagnostic);
   return [...missing, ...loweredAgainstBase(ctx, ref), ...coverageStep(ctx)];
 }
