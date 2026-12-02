@@ -29,7 +29,7 @@ describe("testCandidates and missingTests", () => {
 
   it("reports only logic files without a sibling test", () => {
     const present = (path: string): boolean => path === "src/lib/a.test.ts";
-    expect(missingTests(["src/lib/a.ts", "src/lib/b.ts", "src/ui/C.tsx"], present)).toEqual(["src/lib/b.ts"]);
+    expect(missingTests(["src/lib/a.ts", "src/lib/b.ts", "src/ui/C.tsx"], present, () => "export const x = 1;")).toEqual(["src/lib/b.ts"]);
   });
 });
 

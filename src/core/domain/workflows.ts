@@ -43,7 +43,7 @@ export function statusJob(plan: CiPlan): readonly string[] {
 }
 
 export function ensureStatusJob(text: string, plan: CiPlan): string {
-  const withDepth = text.replace("      - uses: actions/checkout@v4\n      - ", `${CHECKOUT_FULL.join("\n")}\n      - `);
+  const withDepth = text.includes("fetch-depth") ? text : text.replace("      - uses: actions/checkout@v4\n      - ", `${CHECKOUT_FULL.join("\n")}\n      - `);
   return withDepth.includes(`\n  ${STATUS_JOB}:`) ? withDepth : `${withDepth.trimEnd()}\n${statusJob(plan).join("\n")}\n`;
 }
 

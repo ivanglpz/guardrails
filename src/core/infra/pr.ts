@@ -24,7 +24,7 @@ export function readPr(root: string, number: string | undefined): Result<PrInfo,
 }
 
 export function jobLog(root: string, jobId: string): string {
-  const result = runSync("gh", ["api", `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`], root);
+  const result = runSync("gh", ["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`], root);
   return result.status === 0 ? result.stdout.slice(-LOG_LIMIT) : `could not download the log of job ${jobId}: ${result.stderr.trim()}`;
 }
 
