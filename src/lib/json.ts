@@ -53,3 +53,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 export function stringifyJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
+
+export function parseStrictJson(source: string): unknown {
+  const parsed: unknown = JSON.parse(source);
+  return parsed;
+}

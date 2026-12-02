@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { GuardrailsError } from "./errors.js";
 
-export const COMMANDS = ["detect", "plan", "apply", "add-rule", "audit", "agents-md"] as const;
+export const COMMANDS = ["detect", "plan", "apply", "check", "add-rule", "audit", "agents-md"] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
 export interface ParsedArgs {

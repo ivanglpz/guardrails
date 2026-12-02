@@ -28,11 +28,12 @@ export interface Profile {
     config: string | null;
     flat: boolean;
     typescriptPlugin: boolean;
+    typescriptEslintPackage: boolean;
     guardrailsWired: boolean;
   };
   libraries: { tanstackQuery: boolean };
   tests: { runner: "vitest" | "jest" | null };
-  paths: { srcDir: string | null; sourceGlobs: string[]; routeGlobs: string[]; hookGlobs: string[] };
+  paths: { srcDir: string | null; featuresDir: string | null; sourceGlobs: string[]; routeGlobs: string[]; hookGlobs: string[] };
   scripts: { lint: boolean; typecheck: boolean; test: boolean };
   git: { isRepo: boolean; hooksPath: string | null };
   ci: { github: boolean; workflows: string[] };
