@@ -1,50 +1,177 @@
 # guardrails
 
-CLI for AI agents. It turns repeated agent mistakes into deterministic checks (ESLint, TypeScript, git hooks, Claude hooks, CI, GitHub rulesets) instead of prose. The agent generates; the environment validates and answers "fix this" (file, line, rule, how) or "all good".
+CLI que una IA corre para montar en un proyecto un entorno restrictivo que valida su código: la IA genera, y el entorno responde "arregla esto" (con archivo, línea, regla y cómo arreglarlo) o "todo bien".
 
-Based on Lauren Tan's talk "All Code Is Slop (Except Mine)". Next/React/TypeScript first. Zero runtime dependencies.
+## El problema y la idea
 
-```
+Un agente repite los mismos errores: un `any`, un comentario que explica código confuso, un estado mutado, un import que cruza capas. La salida habitual es escribir más prosa (un `CLAUDE.md` más largo) y esperar que la siga. La prosa no falla cuando se ignora; un check sí.
+
+La idea viene de la charla *All Code Is Slop (Except Mine)* de Lauren Tan: cada error repetido se convierte en un check determinista, con un mensaje que dice cómo arreglarlo. El agente no juzga su propio código; lo juzgan ESLint, `tsc`, los hooks y el CI. Así el agente puede trabajar rápido y sin supervisión, porque el entorno atrapa lo malo.
+
+## Uso en 3 comandos
+
+No está publicado en npm (ver [Estado](#estado-y-limitaciones)). Requiere Node 22 o superior. Se construye una vez y se ejecuta con su ruta:
+
+```sh
+git clone git@github.com:ivanglpz/guardrails.git && cd guardrails
 pnpm install && pnpm build
-node dist/cli.js <command> --cwd <repo> --json
+alias guardrails="node $PWD/dist/cli.js"
 ```
 
-| command | what it does |
+Después, dentro del proyecto de destino (los paquetes `eslint`, `typescript-eslint` y `typescript` ya deben estar instalados):
+
+```sh
+guardrails init --owner @tu-usuario
+guardrails check
+```
+
+`init` detecta el proyecto, activa los packs que correspondan, instala el set más fuerte y termina con los pasos siguientes para la IA. Salida real sobre un repo de prueba con código heredado:
+
+```
+packs: js-ts
+installed 30 constraints (1 already there, 1 not applicable)
+  blocked: tests: tests needs: @vitest/coverage-v8 (vitest runner with coverage)
+debt: 6 violations in 6 rules at warn; errors: 0
+backups of edited files: .guardrails/backup/package.json, .guardrails/backup/tsconfig.json
+next:
+  1. install the missing packages, then run `guardrails init` again: pnpm add -D --save-exact @vitest/coverage-v8
+  2. tests: Run `pnpm add -D --save-exact @vitest/coverage-v8`, then `guardrails apply tests` again.
+  3. pay down debt, biggest first: @typescript-eslint/no-explicit-any (1), @typescript-eslint/no-non-null-assertion (1), ...
+  4. commit the result on a branch `type/kebab-case`, open a PR, and run `guardrails check --json` after every change
+  5. apply the repo ruleset when the owner agrees: `sh .guardrails/github/branch-protection.sh` (init never runs it)
+```
+
+Y `check` sobre ese repo (las reglas con violaciones previas quedan en `warn` dentro de un baseline):
+
+```
+src/total.ts:1:1 warn [guardrails/no-comments] Comments are forbidden: ...
+src/total.ts:3:3 warn [guardrails/no-let] `let` invites reassignment. ...
+src/total.ts:7:31 warn [@typescript-eslint/no-explicit-any] Unexpected any. ...
+deuda dentro del baseline: 6 avisos; no pueden aumentar
+```
+
+Si el agente añade una violación nueva, el `check` falla (exit 1) con un diagnóstico accionable:
+
+```json
+{
+  "file": "eslint/guardrails/rules.json",
+  "tool": "ratchet",
+  "rule": "ratchet/guardrails/no-let",
+  "message": "guardrails/no-let has 2 violations, the baseline allows 1. Violations of a rule at warn can only go down.",
+  "severity": "error",
+  "fix": "Fix the new guardrails/no-let violations listed above (they are the warnings for this rule). When the count reaches 0 the rule is promoted to error by itself."
+}
+```
+
+## El flujo de la IA
+
+1. **Generar** el cambio en una rama `type/kebab-case`.
+2. **Check local**: `guardrails check --json` después de cada cambio, hasta que `verdict` sea `clean` (o `debt`: solo quedan avisos dentro del baseline). Antes de eso, el hook de Claude ya corre lint y typecheck tras cada edición.
+3. **Push** y PR contra `main`. El CI corre lint, typecheck, tests y `check`; el job `status` publica un comentario único y actualizable en el PR con el diagnóstico JSON, lo sube como artifact (`guardrails-diagnostics`) y marca el check requerido `status`.
+4. **`guardrails pr-repair --wait --json`**: espera los checks y, si fallan, devuelve `failing[].diagnostics[]` (`check`, `file`, `line`, `rule` o `test`, `message`, `fix`) y el contador `attempts`.
+5. **Reparar**, volver al check local, push, y repetir el paso 4 hasta `verdict: green`; entonces `gh pr merge --auto --squash`.
+6. **Tope de 3 intentos**: si tres pushes de reparación no ponen el PR en verde, `verdict` es `escalate` (exit 3): la IA se detiene y pide ayuda a una persona con `failing[]`.
+
+Los tests corren en el CI, no en la máquina de la IA salvo que se pida.
+
+## Comandos
+
+Todos aceptan `--json`, no hacen preguntas y usan los mismos códigos de salida: 0 ok, 1 hallazgos, 2 uso incorrecto, 3 precondición o dependencia faltante, 4 verificación fallida.
+
+| Comando | Qué hace |
 | --- | --- |
-| `detect` | reads the repo, writes `.guardrails/profile.json` |
-| `plan` | gaps between the repo and the constraint catalog |
-| `apply <id>` | installs one constraint (ESLint rule, git hook, Claude hook, CI, GitHub files) and verifies it |
-| `check [paths]` | runs ESLint, tsc, exact-deps and disable-reason scan; `diagnostics[]` with `file, line, column, rule, message, fix` |
-| `add-rule <name>` | scaffolds an ESLint rule plus its test from a correction; `--promote` raises it to `error` at 0 violations |
-| `self-check` | `check` + `audit` in one run (eslint and tsc once, in parallel); the repo's own CI runs it and fails on a single violation |
-| `audit` | violations, `eslint-disable` without reason, rules at warn, type errors, layers, branch protection state |
-| `agents-md` | writes the guardrails block of `AGENTS.md` (flow detect, plan, apply, check, audit) |
+| `init` | Un solo paso: detecta, activa packs, instala el set más fuerte en lote, fija el baseline y escribe AGENTS.md. Idempotente. `--dry-run`, `--install`, `--owner` |
+| `detect` | Lee el repo, activa packs y escribe `.guardrails/profile.json` |
+| `plan` | Huecos entre el repo y el catálogo (`gap`, `installed`, `not-applicable`) |
+| `apply <id>` | Instala una restricción y la verifica (`--dry-run`) |
+| `check [rutas]` | Diagnósticos con archivo, línea, regla y cómo arreglarlo |
+| `audit` | Métricas: violaciones, `eslint-disable` sin razón, reglas en warn, protección de rama (`--offline` omite GitHub) |
+| `self-check` | `check` + `audit` en una sola pasada |
+| `add-rule <nombre>` | Crea una regla de lint con su test a partir de una corrección |
+| `learn` | Propone reglas nuevas desde el historial |
+| `pr-status` | Checks fallidos del PR actual como JSON accionable (solo lectura) |
+| `pr-repair` | `pr-status` más el contador de intentos; escala a los 3 |
+| `agents-md` | Escribe en AGENTS.md el flujo para la IA |
 
-Exit codes: `0` ok, `1` findings, `2` usage, `3` precondition/conflict/missing dependency, `4` verification failed.
+## Catálogo de restricciones
 
-Safety: never prompts, never overwrites a file it does not own (conflicts exit 3), never installs packages (prints the exact command), never touches GitHub unless `apply branch-protection --execute` is passed.
+`init` instala todas las que aplican. Una regla que ya tiene violaciones entra en `warn`; si está en 0 entra en `error`.
 
-Rules live in `eslint/guardrails/` of the target repo, with one `*.test.mjs` per rule (run with `node --test`). Rule files and hooks under `catalog-assets/` come from `claude-kit`.
+| Grupo | Restricciones | Por qué |
+| --- | --- | --- |
+| Comentarios | `no-comments`, `no-ts-ignore`, `require-disable-reason`, `unused-disable-directives` | Un comentario indica un nombre malo; un `disable` sin razón es la forma más barata de callar una regla |
+| Tipos | `no-any`, `no-non-null-assertion`, `no-enum`, `no-floating-promises`, `readonly-params`, `ts-strict-max` (tsconfig) | `any` y `!` apagan el type checker; una promesa sin manejar traga su error; `strict` máximo convierte clases de errores en errores de compilación |
+| Inmutabilidad | `no-let`, `no-mutation` (`no-delete`, `no-member-assignment`, `no-mutating-array-methods`, `no-param-reassign`), `readonly-by-default` | La mutación hace el flujo de datos intrazable |
+| Capas y tamaño | `import-boundaries`, `no-default-export`, `max-complexity` (10), `max-function-length` (40), `no-console`, `exact-deps` | Los límites de capas mantienen el dominio puro; funciones largas o ramificadas son donde se cuelan los bugs; las versiones exactas hacen explícita cada actualización |
+| Tests | `tests`, regla de PR, ratchet de cobertura | Ver abajo |
+| Entorno del agente | `claude-check-on-edit`, `claude-deny-bypass`, `git-pre-commit`, `git-commit-msg` | El error llega en el mismo turno; el agente no puede saltar hooks, forzar push ni empujar a la rama base |
 
-Plan and catalog: `planning/plan.md`.
+Tests: `tests` instala el runner con cobertura y su paso en el CI. En `check`, todo archivo de lógica (`.ts`, `.js` y variantes) que cambió respecto a la rama base necesita un `.test` o `.spec` al lado. Los componentes `.tsx`, los estilos, los tipos, las carpetas `app` e `infra` y los archivos `index`, `cli`, `main`, `types`, `styles` y `theme` están exentos. La cobertura de líneas solo puede subir: el piso vive en `.guardrails/baseline.json`.
 
-## Architecture
+Los umbrales numéricos (10, 40, 60, 3…) están juntos, con su razón, en `src/core/domain/thresholds.ts`.
 
+## Packs
+
+El núcleo no conoce ningún lenguaje: pide a los packs activos sus restricciones, herramientas, hooks y pasos de CI. Los packs se apilan con `extends` y `detect` puede activar varios a la vez; el perfil (`.guardrails/profile.json`) lista los activos.
+
+| Pack | Extiende | Se activa con | Añade |
+| --- | --- | --- | --- |
+| `js-ts` | | `package.json` (0,6) y `tsconfig.json` (1) | Todo el catálogo base, ESLint, `tsc`, Vitest |
+| `node` | `js-ts` | un servidor o CLI (`express`, `fastify`, `commander`…) o `bin` | `env-through-config`, `no-process-exit`, `no-module-cache` |
+| `react` | `js-ts` | dependencia `react` | `rules-of-hooks`, `effects-in-hooks`, `no-state-mutation`, `pure-components`, `hook-body-order`, `restrict-timers`; con React Compiler `no-manual-memoization`; con TanStack Query `query-key-constant` y `cache-policy-constant` |
+| `react-native` | `react` | `react-native` o `expo` | `rn-no-heavy-inline-styles`, `rn-virtualized-lists`, `rn-no-logic-in-render`, `rn-native-import-limits`; Jest con `jest-expo` en vez de Vitest |
+| `nextjs` | `react` | dependencia `next` | `next-no-unnecessary-use-client`, `next-server-client-boundary`, `next-thin-routes`, `next-thin-api-routes` (App Router y Pages Router) |
+
+Un pack se activa con confianza de 0,5 o más. Next con React activa `js-ts`, `react` y `nextjs`.
+
+## Capa de GitHub
+
+`init` genera estos archivos; ninguno se ejecuta contra GitHub por sí solo.
+
+- **CI bloqueante** (`guardrails-ci.yml`): lint, typecheck, tests con cobertura, build y `guardrails check`, sin `|| true` ni `continue-on-error`. Jobs `check` y `status`.
+- **Ruleset de la rama base**: JSON más `branch-protection.sh` en `.guardrails/github/`. Exige PR, los checks `check` y `status`, rama al día, sin force-push, sin borrado y sin bypass. Se aplica solo si una persona lo pide (`guardrails apply branch-protection --execute`).
+- **Auto-merge** (`guardrails-auto-merge.yml`): al etiquetar un PR con `automerge` corre `gh pr merge --auto --squash`, que espera a que todos los checks estén en verde.
+- **Rollback** (`guardrails-rollback.yml`): abre un PR de revert (`gh workflow run guardrails-rollback.yml -f sha=<sha>`) que pasa por el mismo CI, más un smoke posterior al merge que abre un issue si la rama base se rompe.
+- **Dependabot**: actualizaciones semanales por ecosistema.
+- **CODEOWNERS** (`--owner @usuario`; `init` lo deduce del remoto `origin`) y **plantilla de PR** con la lista de verificación.
+
+`audit` comprueba con `gh api` que la protección de la rama base esté activa.
+
+## Ratchet y learn: el entorno se automejora
+
+**Ratchet.** En un proyecto existente, `init` no rompe nada: lo que ya cumple va a `error` y lo demás a `warn`, con el conteo actual en `.guardrails/baseline.json`. En cada `check`:
+
+- una regla en `warn` no puede tener más violaciones que su baseline (si las tiene, error `ratchet/<regla>`);
+- si las violaciones bajan, el baseline baja con ellas;
+- al llegar a 0, la regla sube sola a `error`.
+
+La cobertura sigue la misma lógica con un piso que solo sube. `exact-deps` también entra al ratchet.
+
+**Learn.** `guardrails learn` lee cuatro fuentes y propone qué instalar o crear: el historial de `check` (`.guardrails/history.jsonl`, una regla que aparece en 3 o más ejecuciones es un patrón), los commits `fix` y `revert`, los comentarios de review y los logs de CI fallidos (los dos últimos con `gh`). Cada propuesta trae la evidencia y el comando: `guardrails apply <id>`, `add-rule` o pagar deuda del baseline, de la mayor a la menor.
+
+## Añadir una regla o un pack
+
+**Regla.** Cuando la IA recibe una corrección que una regla podría atrapar:
+
+```sh
+guardrails add-rule no-fetch-en-componentes \
+  --message "Llama a la API desde la capa de servicios" \
+  --selector "CallExpression[callee.name='fetch']" \
+  --bad "fetch(url);" --good "getUser(id);"
 ```
-src/core/{domain,infra,app}   language-agnostic: Result, Pack interface, registry, facts, commands, git/Claude/GitHub layers
-src/packs/<id>/{domain,infra,app}   one folder per ecosystem; index.ts exports the Pack
-src/packs/index.ts            the pack registry (injected into the core from src/cli.ts)
-src/cli.ts                    entry point
-```
 
-Packs stack through `extends`: `js-ts` (base) <- `node`, `react` <- `react-native`, `nextjs`. `detect` activates every pack whose confidence is at least 0.5 plus the packs they extend, and `.guardrails/profile.json` lists them in `packs` with one slice per pack in `stack`. The core never imports a pack (enforced by `.guardrails/layers.json`). See AGENTS.md for how a Python or Go pack would be added.
+Genera la regla y su test en `eslint/guardrails/rules/`, la instala en `warn` y mide las violaciones existentes. Cuando lleguen a 0, `add-rule <nombre> --promote` la sube a `error`. Las reglas son `.mjs` para que ESLint las cargue sin paso de build.
 
-The repo enforces on itself every constraint it installs elsewhere (`pnpm self-check`). JSON output carries `timingMs` (and `phasesMs` for check, audit and self-check).
+**Pack.** Un ecosistema nuevo es una carpeta `src/packs/<id>/` que exporta un `Pack` (`src/core/domain/pack.ts`) y una línea en `src/packs/index.ts`. El pack declara `detect`, `profile`, su catálogo de `constraints`, los adaptadores de herramientas (linter, typecheck, formatter, test), `analyze`, y los hooks y pasos de CI que aporta. El núcleo nunca importa un pack, y `.guardrails/layers.json` lo hace cumplir con `import-boundaries`. AGENTS.md explica el detalle para Python o Go; esos packs no existen todavía.
 
-## init, ratchet and learn
+## Estado y limitaciones
 
-`guardrails init` is the one-step entry point: it detects, activates the packs, installs the strongest set of constraints (rules that start at 0 violations go to `error`, the rest to `warn` with a count in `.guardrails/baseline.json`), writes AGENTS.md and ends with `next[]` for the agent. It is idempotent, supports `--dry-run`, `--json` and `--install`, backs up the files it edits in `.guardrails/backup/` and never runs the ruleset script.
+- **Solo JavaScript y TypeScript.** Los cinco packs son de ese ecosistema; Python y Go están documentados, no implementados.
+- **No está publicado en npm** (`private: true`). Se usa construyéndolo desde el repo. Lo probado hasta ahora es ejecutar `node <ruta>/dist/cli.js`.
+- **Probado en fixtures**, no en proyectos reales de terceros. El flujo de PR (`pr-status`, `pr-repair`, comentario y artifact del CI) se ejercita en este repo.
+- `init` no instala dependencias salvo con `--install`; si faltan (`eslint`, `typescript-eslint`, el runner de tests), las lista como primer paso.
+- Los hooks y el CI generados asumen GitHub.
+- Los mensajes del CLI están en inglés, salvo dos líneas del resumen de `check`, que están en español.
+- Los tests de las reglas (`*.test.mjs`) se ejecutan con `add-rule`; el CI del repo corre los de Vitest.
 
-The ratchet runs inside `check`: a rule at `warn` may have at most its baseline count, the baseline only goes down, a rule that reaches 0 moves to `error` by itself, and more than the baseline is the error `ratchet/<rule>`. Verdicts are `clean`, `debt` (only baseline warnings) and `fix`.
-
-`guardrails learn` proposes constraints and rules from the check history (`.guardrails/history.jsonl`), fix commits, review comments and CI failures. Numeric limits live in one table with their reason: `src/core/domain/thresholds.ts`.
+Este repo se valida con sus propias reglas: `pnpm self-check`. Plan y decisiones: `planning/plan.md`.
