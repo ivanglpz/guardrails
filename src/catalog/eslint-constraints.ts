@@ -122,7 +122,7 @@ export function installEslintRules(ctx: Ctx, defs: readonly RuleDef[], linterWar
     : withUnused;
   changes.push(writeState(root, { ...warnState, rules: promoted, linterOptions }));
   const pending = defs.filter((def) => levels[ruleKey(def)] === "warn").map((def) => ruleKey(def));
-  const notes = pending.length === 0 ? [] : [`${pending.join(", ")} stay at warn until violations reach 0; then run \`guardrails add-rule <name> --promote\` or apply again.`];
+  const notes = pending.length === 0 ? [] : [`${pending.join(", ")} stay at warn until violations reach 0: fix them (guardrails check), then run the same apply again to promote them to error.`];
   return { changes, notes, violations, levels };
 }
 

@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Profile } from "../types.js";
 import { exists } from "./fs.js";
 import { run } from "./exec.js";
@@ -78,10 +79,18 @@ export function lintRepo(root: string, profile: Profile): LintOutcome {
 }
 
 export function probeRules(root: string, filename: string, code: string): { rules: Set<string>; usable: boolean } {
-  const result = run(eslintBin(root), ["--stdin", "--stdin-filename", filename, "--format", "json"], root, code);
-  const parsed = result.status <= 1 ? parseEslintJson(root, result.stdout) : null;
-  if (parsed === null || parsed.fatal.length > 0) return { rules: new Set(), usable: false };
-  return { rules: new Set(parsed.violations.map((violation) => violation.rule)), usable: true };
+  const path = join(root, filename);
+  if (existsSync(path)) return { rules: new Set(), usable: false };
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, code);
+  try {
+    const result = run(eslintBin(root), [filename, "--format", "json"], root);
+    const parsed = result.status <= 1 ? parseEslintJson(root, result.stdout) : null;
+    if (parsed === null || parsed.fatal.length > 0) return { rules: new Set(), usable: false };
+    return { rules: new Set(parsed.violations.map((violation) => violation.rule)), usable: true };
+  } finally {
+    unlinkSync(path);
+  }
 }
 
 export function printConfigRules(root: string, filename: string): Record<string, unknown> | null {

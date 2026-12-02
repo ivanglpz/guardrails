@@ -120,7 +120,7 @@ export function wireConfigText(source: string): string | null {
 
 function newConfigText(profile: Profile): string | null {
   if (profile.eslint.typescriptEslintPackage) {
-    return `import tseslint from "typescript-eslint";\n${WIRING_IMPORT}\nexport default [...tseslint.configs.base, ...guardrailsConfig];\n`;
+    return `import tseslint from "typescript-eslint";\n${WIRING_IMPORT}\nexport default [tseslint.configs.base, ...guardrailsConfig];\n`;
   }
   return null;
 }
