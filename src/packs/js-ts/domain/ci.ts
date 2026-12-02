@@ -14,7 +14,7 @@ function installCommand(pm: PackageManager): string {
 export const JS_TS_COMMANDS: Commands = {
   installDev: (profile, packages) => installDevCommand(jsTs(profile).packageManager, packages),
   exec: (profile, bin, args) => execCommand(jsTs(profile).packageManager, bin, args),
-  cliRequirement: (profile) => (jsTs(profile).guardrails.installed ? [] : [{ pkg: "guardrails", reason: "the CI step runs `guardrails check --json`; add this CLI as a devDependency (link: or git URL until it is published)" }]),
+  cliRequirement: (profile) => (jsTs(profile).guardrails.installed ? [] : [{ pkg: "@whil/guardrails", reason: "the CI step runs `guardrails check --json`; add this CLI as a devDependency" }]),
 };
 
 export const JS_TS_CI: CiContribution = {
