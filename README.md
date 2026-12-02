@@ -199,9 +199,11 @@ El tag `v*` dispara `.github/workflows/publish.yml`, que:
 
 1. comprueba que el tag coincida con la versión de `package.json`;
 2. corre versiones exactas, lint, typecheck, tests, build y `self-check`;
-3. verifica con `scripts/check-pack.mjs` que el paquete solo contiene `dist`, `catalog-assets`, `README.md`, `LICENSE` y `package.json` (el mismo paso corre en el CI de cada PR);
+3. verifica con `scripts/check-pack.mjs` que el paquete solo contiene `dist`, `catalog-assets`, `README.md`, `LICENSE` y `package.json`, sin tests y sin archivos de `dist` que no tengan fuente en `src` (el mismo paso corre en el CI de cada PR; `pnpm build` limpia `dist` antes de compilar);
 4. publica con `npm publish --provenance --access public`, con el secret `NPM_TOKEN` del repo.
 
 El primer publish y el `NPM_TOKEN` los pone una persona; el workflow no imprime el token.
+
+La procedencia (`--provenance`) solo la acepta npm desde GitHub Actions con un repo público, así que está en el flag del workflow y no en `publishConfig`. Un `npm publish` local no la lleva; si el repo pasara a privado habría que quitar el flag.
 
 Este repo se valida con sus propias reglas: `pnpm self-check`. Plan y decisiones: `planning/plan.md`.

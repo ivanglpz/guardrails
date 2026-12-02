@@ -29,7 +29,6 @@ export function installedRuleIds(root: string): readonly string[] {
 export function copyOwnRule(root: string, id: string): readonly Change[] {
   return [
     writeManaged(root, `${PLUGIN_DIR}/rules/${id}.mjs`, readAsset(`eslint-rules/${id}.mjs`)),
-    writeManaged(root, `${PLUGIN_DIR}/rules/${id}.test.mjs`, readAsset(`eslint-rules/${id}.test.mjs`)),
     writeManaged(root, `${PLUGIN_DIR}/rules/_rule-tester.mjs`, readAsset("eslint-rules/_rule-tester.mjs")),
   ];
 }
