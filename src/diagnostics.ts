@@ -9,6 +9,7 @@ export interface Diagnostic {
   tool: "eslint" | "tsc" | "exact-deps" | "disable-reason";
   rule: string;
   message: string;
+  severity: "error" | "warn";
   fix: string;
 }
 
@@ -23,12 +24,13 @@ export function eslintDiagnostic(violation: Violation): Diagnostic {
     tool: "eslint",
     rule: violation.rule,
     message: violation.message,
+    severity: violation.severity,
     fix: fixForRule(violation.rule) ?? GENERIC_ESLINT_FIX,
   };
 }
 
 export function tscDiagnostic(diagnostic: TscDiagnostic): Diagnostic {
-  return { file: diagnostic.file, line: diagnostic.line, column: diagnostic.column, tool: "tsc", rule: diagnostic.code, message: diagnostic.message, fix: TSC_FIX };
+  return { file: diagnostic.file, line: diagnostic.line, column: diagnostic.column, tool: "tsc", rule: diagnostic.code, message: diagnostic.message, severity: "error", fix: TSC_FIX };
 }
 
 export function capped<T>(items: readonly T[], limit: number): { items: T[]; truncated: boolean } {

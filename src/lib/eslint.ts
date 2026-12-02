@@ -11,6 +11,7 @@ export interface Violation {
   column: number;
   rule: string;
   message: string;
+  severity: "error" | "warn";
 }
 
 export interface LintOutcome {
@@ -59,6 +60,7 @@ export function parseEslintJson(root: string, stdout: string): Pick<LintOutcome,
         column: typeof message["column"] === "number" ? message["column"] : 0,
         rule: rule ?? "parse-error",
         message: text,
+        severity: message["severity"] === 1 ? ("warn" as const) : ("error" as const),
       };
       if (rule === null) fatal.push(entry);
       else violations.push(entry);
@@ -67,9 +69,9 @@ export function parseEslintJson(root: string, stdout: string): Pick<LintOutcome,
   return { violations, fatal };
 }
 
-export function lintRepo(root: string, profile: Profile): LintOutcome {
+export function lintRepo(root: string, profile: Profile, paths: readonly string[] = []): LintOutcome {
   if (!hasEslint(root)) return { ran: false, error: "eslint is not installed in node_modules", violations: [], fatal: [] };
-  const targets = profile.paths.sourceGlobs.length > 0 ? profile.paths.sourceGlobs : ["."];
+  const targets = paths.length > 0 ? paths : profile.paths.sourceGlobs.length > 0 ? profile.paths.sourceGlobs : ["."];
   const result = run(eslintBin(root), [...targets, "--format", "json", "--no-error-on-unmatched-pattern"], root);
   const parsed = result.status <= 1 ? parseEslintJson(root, result.stdout) : null;
   if (parsed === null) {
