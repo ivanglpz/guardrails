@@ -101,7 +101,7 @@ export function deriveJsTs(facts: Facts): JsTsData {
     tests: { runner: "vitest" in deps ? "vitest" : "jest" in deps ? "jest" : null },
     paths: pathsOf(facts),
     scripts: { lint: "lint" in scripts, typecheck: "typecheck" in scripts, test: "test" in scripts, build: "build" in scripts },
-    guardrails: { installed: "guardrails" in deps || facts.present.includes("node_modules/.bin/guardrails") },
+    guardrails: { installed: "@whil/guardrails" in deps || facts.present.includes("node_modules/.bin/guardrails") },
     exactDeps: { ok: loose.length === 0, loose, script: facts.present.includes("scripts/check-exact-deps.mjs") },
     layerRules: layerRulesOf(facts),
   };

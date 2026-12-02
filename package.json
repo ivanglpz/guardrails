@@ -1,9 +1,29 @@
 {
-  "name": "guardrails",
+  "name": "@whil/guardrails",
   "version": "0.1.0",
   "description": "CLI for AI agents: turns repeated agent mistakes into deterministic checks (lint, types, hooks, CI).",
+  "license": "MIT",
+  "author": "Ivan Garcia",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ivanglpz/guardrails.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ivanglpz/guardrails/issues"
+  },
+  "homepage": "https://github.com/ivanglpz/guardrails#readme",
+  "keywords": [
+    "ai",
+    "agents",
+    "guardrails",
+    "eslint",
+    "lint",
+    "ci",
+    "claude-code",
+    "typescript",
+    "cli"
+  ],
   "type": "module",
-  "private": true,
   "bin": {
     "guardrails": "dist/cli.js"
   },
@@ -21,7 +41,8 @@
     "lint": "eslint .",
     "test": "vitest run --coverage",
     "self-check": "pnpm run build && node dist/cli.js self-check --offline",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "check-pack": "node scripts/check-pack.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -32,5 +53,9 @@
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   },
-  "packageManager": "pnpm@11.1.1"
+  "packageManager": "pnpm@11.1.1",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

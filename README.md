@@ -10,15 +10,19 @@ La idea viene de la charla *All Code Is Slop (Except Mine)* de Lauren Tan: cada 
 
 ## Uso en 3 comandos
 
-No está publicado en npm (ver [Estado](#estado-y-limitaciones)). Requiere Node 22 o superior. Se construye una vez y se ejecuta con su ruta:
+Requiere Node 22 o superior. Sin instalar nada:
 
 ```sh
-git clone git@github.com:ivanglpz/guardrails.git && cd guardrails
-pnpm install && pnpm build
-alias guardrails="node $PWD/dist/cli.js"
+npx @whil/guardrails init --owner @tu-usuario
 ```
 
-Después, dentro del proyecto de destino (los paquetes `eslint`, `typescript-eslint` y `typescript` ya deben estar instalados):
+Para que el CI y los hooks usen el comando `guardrails`, añádelo al proyecto como devDependency:
+
+```sh
+pnpm add -D --save-exact @whil/guardrails
+```
+
+Dentro del proyecto de destino (los paquetes `eslint`, `typescript-eslint` y `typescript` ya deben estar instalados):
 
 ```sh
 guardrails init --owner @tu-usuario
@@ -167,11 +171,37 @@ Genera la regla y su test en `eslint/guardrails/rules/`, la instala en `warn` y 
 ## Estado y limitaciones
 
 - **Solo JavaScript y TypeScript.** Los cinco packs son de ese ecosistema; Python y Go están documentados, no implementados.
-- **No está publicado en npm** (`private: true`). Se usa construyéndolo desde el repo. Lo probado hasta ahora es ejecutar `node <ruta>/dist/cli.js`.
+- **Preparado para npm como `@whil/guardrails`, aún sin primer publish.** Lo probado hasta ahora es ejecutar `node <ruta>/dist/cli.js` sobre fixtures; la instalación desde el registro no está probada.
 - **Probado en fixtures**, no en proyectos reales de terceros. El flujo de PR (`pr-status`, `pr-repair`, comentario y artifact del CI) se ejercita en este repo.
 - `init` no instala dependencias salvo con `--install`; si faltan (`eslint`, `typescript-eslint`, el runner de tests), las lista como primer paso.
 - Los hooks y el CI generados asumen GitHub.
 - Los mensajes del CLI están en inglés, salvo dos líneas del resumen de `check`, que están en español.
 - Los tests de las reglas (`*.test.mjs`) se ejecutan con `add-rule`; el CI del repo corre los de Vitest.
+
+## Release
+
+El comando sigue siendo `guardrails`. Para publicar una versión:
+
+```sh
+npm version patch --no-git-tag-version
+git checkout -b chore/release-0.1.1
+git commit -am "chore(release): 0.1.1"
+```
+
+Abre el PR, espera `check` y `status` en verde y haz merge. Luego, desde `main`:
+
+```sh
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+El tag `v*` dispara `.github/workflows/publish.yml`, que:
+
+1. comprueba que el tag coincida con la versión de `package.json`;
+2. corre versiones exactas, lint, typecheck, tests, build y `self-check`;
+3. verifica con `scripts/check-pack.mjs` que el paquete solo contiene `dist`, `catalog-assets`, `README.md`, `LICENSE` y `package.json` (el mismo paso corre en el CI de cada PR);
+4. publica con `npm publish --provenance --access public`, con el secret `NPM_TOKEN` del repo.
+
+El primer publish y el `NPM_TOKEN` los pone una persona; el workflow no imprime el token.
 
 Este repo se valida con sus propias reglas: `pnpm self-check`. Plan y decisiones: `planning/plan.md`.
