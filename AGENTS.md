@@ -7,12 +7,14 @@ You write code; this repo's tooling decides if it is correct. Never judge your o
 
 ### Flow
 
+0. New repo or first time here: `pnpm exec guardrails init --json` does steps 1 to 3 in one run: it activates the packs, installs the strongest set of constraints, writes the ratchet baseline (`.guardrails/baseline.json`) and AGENTS.md, and ends with `next[]`, the steps for you. `--dry-run` shows what it would do; it never overwrites your files and backs up what it edits in `.guardrails/backup/`.
 1. `pnpm exec guardrails detect --json`: read the repo and write `.guardrails/profile.json`.
 2. `pnpm exec guardrails plan --json`: list gaps against the constraint catalog (`items[].status` is `gap`, `installed` or `not-applicable`). If `install` is set, run that command first.
 3. `pnpm exec guardrails apply <id> --json` for each gap, in plan order. It installs the rule, hook or workflow and verifies it. Rules start at `warn` if the repo already violates them and move to `error` once violations reach 0.
-4. `pnpm exec guardrails check --json`: after every change. Fix every entry in `diagnostics[]` (`file`, `line`, `rule`, `message`, `fix`) and run it again until `verdict` is `clean`.
+4. `pnpm exec guardrails check --json`: after every change. Fix every entry in `diagnostics[]` (`file`, `line`, `rule`, `message`, `fix`) and run it again until `verdict` is `clean` (or `debt`: only warnings inside the baseline remain). The ratchet: a rule at warn may have at most the baseline count of violations, it can only go down, and at 0 it moves to error by itself. More than the baseline is an error `ratchet/<rule>`.
 5. `pnpm exec guardrails audit --json` (or `pnpm exec guardrails self-check --json` for check + audit with eslint and tsc run once, in parallel): metrics (violations, `eslint-disable` without reason, rules at warn, branch protection).
 6. `pnpm exec guardrails add-rule <name> --message "<how to fix>" --selector "<esquery>" --bad "<code>" --good "<code>" --json`: when you were corrected for a mistake a rule could catch, turn the correction into a rule plus test. Clean existing violations to 0, then `add-rule <name> --promote`.
+7. `pnpm exec guardrails learn --json`: proposes new constraints and rules from your check history, fix commits, review comments and CI failures. Run it after a stretch of work and apply what it proposes with `apply <id>` or `add-rule`.
 
 ### Exit codes
 

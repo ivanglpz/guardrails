@@ -13,6 +13,8 @@ export interface Ctx {
   readonly packs: readonly Pack[];
   readonly owner?: string;
   readonly execute?: boolean;
+  readonly gradual?: boolean;
+  readonly readOnly?: boolean;
 }
 
 export interface InstallOutcome {
@@ -24,7 +26,14 @@ export interface InstallOutcome {
 
 export type Installed = Result<InstallOutcome, AppError>;
 
+export interface Batch {
+  readonly id: string;
+  readonly payload: unknown;
+  run(ctx: Ctx, payloads: readonly unknown[]): Installed;
+}
+
 export interface Constraint {
+  readonly batch?: Batch;
   readonly id: string;
   readonly title: string;
   readonly layer: Layer;

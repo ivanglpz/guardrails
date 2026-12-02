@@ -1,14 +1,13 @@
 import { STRICT_OPTIONS, missingStrictOptions } from "../domain/ts-options.js";
 import { jsTs } from "../domain/data.js";
 import { objectAt } from "../../../core/domain/json.js";
-import { map } from "../../../core/domain/result.js";
 import type { Check, Profile } from "../../../core/domain/types.js";
 import { readAsset } from "../../../core/infra/assets.js";
 import { editJsonFile, exists, readJsonRecord, writeIfAbsent } from "../../../core/infra/fs.js";
 import { runNodeScript } from "../../../core/infra/hooks.js";
 import { runTsc } from "../infra/tsc.js";
 import { installDevCommand } from "../domain/profile-pure.js";
-import { andThen } from "../../../core/domain/result.js";
+import { andThen, map, ok } from "../../../core/domain/result.js";
 import type { Constraint } from "../../../core/domain/constraint.js";
 
 const strictMissing = (root: string): readonly string[] => {
@@ -24,13 +23,22 @@ export const tsStrictMax: Constraint = {
   notApplicable: (profile) => (jsTs(profile).typescript.tsconfig === null ? "no tsconfig.json" : null),
   requires: () => [],
   isInstalled: ({ root }) => readJsonRecord(root, "tsconfig.json") !== null && strictMissing(root).length === 0,
-  install: ({ root }) =>
-    map(editJsonFile(root, "tsconfig.json", (value) => ({ ...value, compilerOptions: { ...objectAt(value, "compilerOptions"), ...STRICT_OPTIONS } }), false), (change) => ({
-      changes: [change],
-      notes: ["Stricter options can surface new type errors: run the typecheck and fix them at the source."],
-      violations: [],
-      levels: {},
-    })),
+  install: (ctx) => {
+    const before = ctx.gradual === true ? runTsc(ctx.root).diagnostics.length : 0;
+    const original = readJsonRecord(ctx.root, "tsconfig.json");
+    return andThen(editJsonFile(ctx.root, "tsconfig.json", (value) => ({ ...value, compilerOptions: { ...objectAt(value, "compilerOptions"), ...STRICT_OPTIONS } }), false), (change) => {
+      const after = ctx.gradual === true ? runTsc(ctx.root).diagnostics.length : 0;
+      if (ctx.gradual === true && after > before && original !== null) {
+        return map(editJsonFile(ctx.root, "tsconfig.json", () => original, false), () => ({
+          changes: [{ path: "tsconfig.json", action: "unchanged" as const }],
+          notes: [`deferred: the strict options add ${String(after - before)} type errors. Fix them in a branch with the options on, then run \`guardrails apply ts-strict-max\`.`],
+          violations: [],
+          levels: { "ts-strict-max": "deferred" },
+        }));
+      }
+      return ok({ changes: [change], notes: ["Stricter options can surface new type errors: run the typecheck and fix them at the source."], violations: [], levels: {} });
+    });
+  },
   verify: ({ root }): readonly Check[] => {
     const missing = strictMissing(root);
     const tsc = runTsc(root);

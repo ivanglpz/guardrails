@@ -4,7 +4,7 @@ import type { AppError } from "../domain/errors.js";
 import { err, fromThrowing, ok } from "../domain/result.js";
 import type { Result } from "../domain/result.js";
 
-export const COMMANDS = ["detect", "plan", "apply", "check", "add-rule", "audit", "agents-md", "self-check"] as const;
+export const COMMANDS = ["detect", "plan", "apply", "check", "add-rule", "audit", "agents-md", "self-check", "init", "learn"] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
 export interface ParsedArgs {
@@ -32,6 +32,7 @@ const OPTIONS = {
   files: { type: "string" },
   promote: { type: "boolean" },
   pack: { type: "string" },
+  install: { type: "boolean" },
 } as const;
 
 const isCommand = (value: string): value is CommandName => (COMMANDS as readonly string[]).includes(value);

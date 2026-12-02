@@ -40,3 +40,11 @@ src/cli.ts                    entry point
 Packs stack through `extends`: `js-ts` (base) <- `node`, `react` <- `react-native`, `nextjs`. `detect` activates every pack whose confidence is at least 0.5 plus the packs they extend, and `.guardrails/profile.json` lists them in `packs` with one slice per pack in `stack`. The core never imports a pack (enforced by `.guardrails/layers.json`). See AGENTS.md for how a Python or Go pack would be added.
 
 The repo enforces on itself every constraint it installs elsewhere (`pnpm self-check`). JSON output carries `timingMs` (and `phasesMs` for check, audit and self-check).
+
+## init, ratchet and learn
+
+`guardrails init` is the one-step entry point: it detects, activates the packs, installs the strongest set of constraints (rules that start at 0 violations go to `error`, the rest to `warn` with a count in `.guardrails/baseline.json`), writes AGENTS.md and ends with `next[]` for the agent. It is idempotent, supports `--dry-run`, `--json` and `--install`, backs up the files it edits in `.guardrails/backup/` and never runs the ruleset script.
+
+The ratchet runs inside `check`: a rule at `warn` may have at most its baseline count, the baseline only goes down, a rule that reaches 0 moves to `error` by itself, and more than the baseline is the error `ratchet/<rule>`. Verdicts are `clean`, `debt` (only baseline warnings) and `fix`.
+
+`guardrails learn` proposes constraints and rules from the check history (`.guardrails/history.jsonl`), fix commits, review comments and CI failures. Numeric limits live in one table with their reason: `src/core/domain/thresholds.ts`.

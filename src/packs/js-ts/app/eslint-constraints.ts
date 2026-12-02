@@ -5,12 +5,13 @@ import type { LintOutcome } from "../domain/eslint-output.js";
 import { PLUGIN_DIR, RULES_JSON, userConfigHasTypedParser, withRule } from "../domain/eslint-state.js";
 import type { RuleEntry, RulesState } from "../domain/eslint-state.js";
 import { appError } from "../../../core/domain/errors.js";
+import { isRecord } from "../../../core/domain/json.js";
 import { andThen, err, ok } from "../../../core/domain/result.js";
 import type { Change, Check, Profile, Requirement } from "../../../core/domain/types.js";
 import { jsTs } from "../domain/data.js";
 import { hasEslint, lintRepo, printConfigRules, probeRules } from "../infra/eslint.js";
 import { exists, readText } from "../../../core/infra/fs.js";
-import type { Constraint, Ctx, Installed } from "../../../core/domain/constraint.js";
+import type { Batch, Constraint, Ctx, Installed } from "../../../core/domain/constraint.js";
 import { copyOwnRule, readState, wireEslintConfig, writeIndexAndConfig, writeState } from "./eslint-files.js";
 
 const isOwn = (name: string): boolean => name.startsWith(OWN_PREFIX);
@@ -110,7 +111,7 @@ function activeCheck(def: RuleDef, configured: Readonly<Record<string, unknown>>
 }
 
 function probeCheck(ctx: Ctx, def: RuleDef): readonly Check[] {
-  if (def.probe === undefined || !hasEslint(ctx.root)) return [];
+  if (def.probe === undefined || ctx.gradual === true || !hasEslint(ctx.root)) return [];
   const probe = probeRules(ctx.root, probeFilename(ctx.profile, def), def.probe);
   if (!probe.usable) return [];
   return [{ name: `${def.name} fires on a violating snippet`, ok: probe.rules.has(def.name), detail: probe.rules.has(def.name) ? "probe reported the rule" : "probe did not report the rule" }];
@@ -128,9 +129,26 @@ export function verifyEslintRules(ctx: Ctx, defs: readonly RuleDef[]): readonly 
   return defs.flatMap((def) => ruleChecks(ctx, def, state.value, configs[probeFilename(ctx.profile, def)] ?? null));
 }
 
+interface BatchPayload {
+  readonly defs: readonly RuleDef[];
+  readonly linterWarn: boolean;
+}
+
+function isBatchPayload(value: unknown): value is BatchPayload {
+  return isRecord(value) && Array.isArray(value["defs"]) && typeof value["linterWarn"] === "boolean";
+}
+
+function runBatch(ctx: Ctx, payloads: readonly unknown[]): Installed {
+  const items = payloads.filter(isBatchPayload);
+  return installEslintRules(ctx, items.flatMap((item) => item.defs), items.some((item) => item.linterWarn));
+}
+
+const batchOf = (payload: BatchPayload): Batch => ({ id: "eslint", payload, run: runBatch });
+
 export function eslintConstraint(spec: EslintSpec): Constraint {
   const usesTs = spec.rules.some((def) => def.name.startsWith("@typescript-eslint/"));
   return {
+    batch: batchOf({ defs: spec.rules, linterWarn: false }),
     id: spec.id,
     title: spec.title,
     layer: "lint",
@@ -147,6 +165,7 @@ export function eslintConstraint(spec: EslintSpec): Constraint {
 }
 
 export const unusedDisableDirectives: Constraint = {
+  batch: batchOf({ defs: [], linterWarn: true }),
   id: "unused-disable-directives",
   title: "Unused eslint-disable directives fail the lint",
   layer: "lint",

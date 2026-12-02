@@ -1,3 +1,4 @@
+import { THRESHOLDS } from "../../../core/domain/thresholds.js";
 import type { Profile } from "../../../core/domain/types.js";
 import { jsTs, routeGlobsOf } from "./data.js";
 
@@ -99,13 +100,13 @@ export const JS_TS_SPECS: readonly EslintSpec[] = Object.freeze([
     id: "max-complexity",
     title: "Cyclomatic complexity at most 10",
     why: "Branchy functions are where agents introduce bugs.",
-    rules: [{ name: "complexity", options: () => [10], fix: "Split the function: extract each branch into a named function, replace if/else chains with a lookup object or early returns.", probe: "export function f(a: number) {\n" + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `  if (a === ${n}) return ${n};`).join("\n") + "\n  return 0;\n}\n" }],
+    rules: [{ name: "complexity", options: () => [THRESHOLDS.complexity.value], fix: "Split the function: extract each branch into a named function, replace if/else chains with a lookup object or early returns.", probe: "export function f(a: number) {\n" + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `  if (a === ${n}) return ${n};`).join("\n") + "\n  return 0;\n}\n" }],
   },
   {
     id: "max-function-length",
     title: "Functions at most 40 lines",
     why: "Long functions hide multiple responsibilities.",
-    rules: [{ name: "max-lines-per-function", options: () => [{ max: 40, skipBlankLines: true, skipComments: true }], fix: "Extract cohesive blocks into named module-level functions until each is under 40 lines." }],
+    rules: [{ name: "max-lines-per-function", options: () => [{ max: THRESHOLDS.functionLines.value, skipBlankLines: true, skipComments: true }], fix: "Extract cohesive blocks into named module-level functions until each is under 40 lines." }],
   },
   {
     id: "no-mutation",

@@ -4,9 +4,12 @@ import { mergeChanges } from "./changes.js";
 import { DENY_BYPASS, hasCheckHook, withCheckHook, withDeny } from "./claude-settings.js";
 import { CORE_PROBE, mergeProbes } from "./facts.js";
 import type { Facts } from "./facts.js";
+import { debtTotal, nextSteps } from "./init-report.js";
 import { stripJsonComments } from "./json.js";
+import { appendHistory, parseHistory, proposeDebt, proposeInstalls, proposeRecurring, tally } from "./learn.js";
 import type { Detection, Pack } from "./pack.js";
 import { deriveProfile } from "./profile.js";
+import { EMPTY_BASELINE, baselineFromCounts, evaluateRatchet, parseBaseline, serializeBaseline } from "./ratchet.js";
 import { evaluateClassic, evaluateRuleset } from "./protection.js";
 import { parseRemote } from "./remote.js";
 import { resolvePacks } from "./registry.js";
@@ -39,7 +42,7 @@ const fakePack = (id: string, parents: readonly string[], confidence: number): P
   commands: null,
   ci: null,
   hooks: null,
-  analyze: () => Promise.resolve({ pack: id, ran: true, diagnostics: [], skipped: [], metrics: {}, failing: [], lines: [], missingFix: null, phasesMs: {} }),
+  analyze: () => Promise.resolve({ pack: id, ran: true, diagnostics: [], skipped: [], metrics: {}, failing: [], debt: {}, lines: [], missingFix: null, phasesMs: {} }),
   describe: () => [],
 });
 
@@ -184,5 +187,80 @@ describe("agents-md block", () => {
     const block = renderAgentsBlock(profile, [fakePack("js-ts", [], 1)], (args) => `guardrails ${args}`);
     expect(block).toContain("### Packs");
     expect(block).toContain("Adding a pack for another language");
+  });
+});
+
+describe("ratchet", () => {
+  const baseline = { version: 1 as const, rules: { "a/x": 5, "a/y": 3, "a/gone": 2 } };
+
+  it("flags a rule whose count grew past its baseline and tolerates debt that did not grow", () => {
+    const result = evaluateRatchet({ baseline, counts: { "a/x": 6, "a/y": 2 }, warnRules: ["a/x", "a/y"] });
+    expect(result.regressions).toEqual([{ rule: "a/x", count: 6, baseline: 5 }]);
+    expect(result.tolerated).toEqual([{ rule: "a/y", count: 2, baseline: 3 }]);
+  });
+
+  it("lowers the baseline when debt shrinks and never raises it", () => {
+    const result = evaluateRatchet({ baseline, counts: { "a/x": 4, "a/y": 3 }, warnRules: ["a/x", "a/y"] });
+    expect(result.next.rules).toEqual({ "a/gone": 2, "a/x": 4, "a/y": 3 });
+  });
+
+  it("promotes a rule that reached zero and drops it from the baseline", () => {
+    const result = evaluateRatchet({ baseline, counts: { "a/x": 0, "a/y": 1 }, warnRules: ["a/x", "a/y"] });
+    expect(result.promotable).toEqual(["a/x"]);
+    expect(result.next.rules).toEqual({ "a/gone": 2, "a/y": 1 });
+  });
+
+  it("treats a warn rule without a baseline entry as zero allowed", () => {
+    expect(evaluateRatchet({ baseline: EMPTY_BASELINE, counts: { "a/z": 1 }, warnRules: ["a/z"] }).regressions).toHaveLength(1);
+  });
+
+  it("parses and serializes the baseline without noise", () => {
+    expect(parseBaseline({ rules: { b: 2, a: 1, zero: 0, bad: "x" } }).rules).toEqual({ b: 2, a: 1 });
+    expect(serializeBaseline(baselineFromCounts({ b: 2, a: 1, zero: 0 }))).toBe('{\n  "version": 1,\n  "rules": {\n    "a": 1,\n    "b": 2\n  }\n}\n');
+  });
+});
+
+describe("learn", () => {
+  const signals = [{ pattern: "\\bany\\b", constraint: "no-any" }, { pattern: "await", constraint: "no-floating-promises" }];
+
+  it("counts signals per constraint with a sample", () => {
+    const found = tally(["fix: remove any from parser", "fix: missing await in save", "chore: bump"], signals);
+    expect(found["no-any"]?.count).toBe(1);
+    expect(found["no-floating-promises"]?.sample).toContain("await");
+  });
+
+  it("proposes only constraints that are still pending, biggest evidence first", () => {
+    const proposals = proposeInstalls([{ source: "fix-commits", tallies: tally(["any", "any", "await"], signals) }], new Set(["no-any"]));
+    expect(proposals.map((item) => item.id)).toEqual(["no-any"]);
+    expect(proposals[0]?.command).toBe("guardrails apply no-any");
+  });
+
+  it("flags a rule that appears in at least three separate checks", () => {
+    const run = (rules: Readonly<Record<string, number>>): { readonly at: string; readonly rules: Readonly<Record<string, number>> } => ({ at: "t", rules });
+    const history = [run({ a: 1 }), run({ a: 2, b: 1 }), run({ a: 1 }), run({})];
+    expect(proposeRecurring(history).map((item) => item.id)).toEqual(["a"]);
+  });
+
+  it("keeps the last 200 history lines and skips corrupt ones", () => {
+    const many = Array.from({ length: 205 }, (_, index) => ({ at: String(index), rules: {} }));
+    expect(appendHistory(many, { at: "last", rules: {} })).toHaveLength(200);
+    expect(parseHistory('{"at":"x","rules":{"a":1}}\nnot json\n{"nope":1}')).toEqual([{ at: "x", rules: { a: 1 } }]);
+  });
+
+  it("orders debt by size", () => {
+    expect(proposeDebt({ small: 1, big: 9, zero: 0 }).map((item) => item.id)).toEqual(["big", "small"]);
+  });
+});
+
+describe("init report", () => {
+  const summary = { packs: ["js-ts"], applied: [], alreadyInstalled: 0, notApplicable: 0, blocked: [{ id: "codeowners", reason: "needs owner", fix: "pass --owner" }], deferred: [], debt: { "a/x": 3, "a/y": 7 }, errors: 2, install: "pnpm add -D x", changes: [], backups: [] };
+
+  it("lists install first, then blockers, errors, debt biggest first, and never auto-applies the ruleset", () => {
+    const steps = nextSteps(summary);
+    expect(steps[0]).toContain("pnpm add -D x");
+    expect(steps[1]).toContain("codeowners");
+    expect(steps.some((step) => step.includes("a/y (7), a/x (3)"))).toBe(true);
+    expect(steps.at(-1)).toContain("init never runs it");
+    expect(debtTotal(summary.debt)).toBe(10);
   });
 });
