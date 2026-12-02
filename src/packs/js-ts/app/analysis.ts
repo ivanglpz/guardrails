@@ -19,6 +19,7 @@ import type { DisableFinding } from "../infra/scan.js";
 import { runTscAsync } from "../infra/tsc.js";
 import type { TscOutcome } from "../infra/tsc.js";
 import { fixesFor } from "./fixes.js";
+import { prRuleDiagnostics } from "./pr-rules.js";
 import { readState, writeState } from "./eslint-files.js";
 import { installDevCommand } from "../domain/profile-pure.js";
 
@@ -118,7 +119,7 @@ export async function analyzeJsTs(ctx: Ctx, paths: readonly string[]): Promise<P
     pack: "js-ts",
     ran: runs.lint.value?.ran === true || runs.tsc.value?.ran === true,
     debt: Object.fromEntries(ratchet.warnRules.map((rule) => [rule, ratchet.counts[rule] ?? 0])),
-    diagnostics: [...base, ...ratchet.result.regressions.map(ratchetDiagnostic), ...dependencyDiagnostics(data), ...disableDiagnostics(scan.value, handled)],
+    diagnostics: [...base, ...ratchet.result.regressions.map(ratchetDiagnostic), ...prRuleDiagnostics(ctx, paths), ...dependencyDiagnostics(data), ...disableDiagnostics(scan.value, handled)],
     skipped: skippedTools(runs.lint.value, runs.tsc.value),
     missingFix: missingFix(data),
     phasesMs: { eslint: runs.lint.ms, tsc: runs.tsc.ms, scan: scan.ms },
