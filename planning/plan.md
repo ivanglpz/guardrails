@@ -13,7 +13,8 @@ Capas de aplicación, de la más cercana al agente a la más lejana:
 1. hook de Claude (PostToolUse): lint + typecheck tras cada edición, devuelve el error accionable al agente.
 2. pre-commit: eslint en lo staged + typecheck.
 3. commit-msg: Conventional Commits.
-4. CI bloqueante: install, exact-deps, lint, typecheck, test.
+4. CI bloqueante: install, exact-deps, lint, typecheck, test, build y `guardrails check --json`.
+5. GitHub: la rama base no se toca directo (ver sección GitHub).
 
 ## Principios
 
@@ -65,6 +66,19 @@ Reglas en `eslint/guardrails/` (plugin `guardrails`, niveles en `rules.json`, un
 | git-pre-commit, git-commit-msg | hooks git | kit |
 | ci-workflow | CI | workflow bloqueante |
 
+## GitHub CI/CD (ampliación de Ivan: la app no se puede romper)
+
+| id | qué instala | verificación |
+| --- | --- | --- |
+| ci-workflow | workflow bloqueante en cada PR: install, exact-deps, lint, typecheck, test, build y `guardrails check --json`; sin `\|\| true`, sin `continue-on-error` | archivo presente, sin escapes, pasos presentes |
+| branch-protection | ruleset de la rama base con `gh api`: PR obligatorio, checks requeridos, rama al día (strict), sin force-push, sin borrar, sin bypass. `apply branch-protection` solo genera el script `.guardrails/github/branch-protection.sh` y el comando exacto; ejecutarlo exige `--execute` y no se ejecuta contra ningún repo real sin que Ivan lo pida | script con sintaxis válida (`sh -n`); `audit` comprueba la protección real |
+| auto-merge | workflow que activa `gh pr merge --auto --squash` en PRs no draft; solo mergea con todos los checks requeridos en verde (lo garantiza el ruleset) | archivo presente |
+| rollback | `rollback.yml` (workflow_dispatch con sha: `git revert` + PR) y `post-merge-smoke.yml` (push a la base: lint, typecheck, test, build; si falla abre un issue con el comando de revert) | archivos presentes |
+| dependabot | `.github/dependabot.yml` (npm + github-actions, semanal): sus PRs pasan por el mismo CI | archivo presente |
+| codeowners, pr-template | `.github/CODEOWNERS` (dueño por `--owner`, error si no se conoce) y `.github/pull_request_template.md` con checklist generada | archivos presentes |
+
+Regla para el agente (AGENTS.md): siempre rama `type/kebab` + PR, nunca push a la base; `claude-deny-bypass` lo refuerza denegando `git push` a la base y a `--force`. `audit` consulta `gh api` (rulesets y branch protection) y reporta `protection: active | missing | unknown (sin remoto/gh)`; sin remoto no falla, informa.
+
 ## Orden de trabajo (una rama type/kebab por paso, apiladas, commit por paso)
 
 1. chore/scaffold: hecho.
@@ -73,9 +87,10 @@ Reglas en `eslint/guardrails/` (plugin `guardrails`, niveles en `rules.json`, un
 4. feat/catalog-and-plan: infraestructura ESLint (plugin, rules.json, config.mjs, wiring), catálogo y `plan`.
 5. feat/apply-command: `apply` con verificación por sonda y violaciones existentes.
 6. feat/check-command: `check` con diagnostics accionables y hook de Claude con lint+typecheck.
-7. feat/add-rule-command: esqueleto de regla + test + violaciones; `--promote`.
-8. feat/audit-command: métricas.
-9. docs/agents-md: AGENTS.md generado (detect, plan, apply, check, audit), README.
+7. feat/github-layer: ci completo, auto-merge, rollback, dependabot, CODEOWNERS, plantilla de PR, script de branch-protection (sin ejecutar).
+8. feat/add-rule-command: esqueleto de regla + test + violaciones; `--promote`.
+9. feat/audit-command: métricas + protección de rama.
+10. docs/agents-md: AGENTS.md generado (detect, plan, apply, check, audit), README.
 
 Verificación: `pnpm typecheck` y `pnpm lint`. Tests Vitest de lógica pura escritos, no ejecutados salvo petición. Los tests de reglas (`*.test.mjs`) se generan en el repo destino y los corre `add-rule`/`check`, no yo.
 PR contra main: solo cuando Ivan lo pida (no hay remoto).
