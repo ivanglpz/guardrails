@@ -15,6 +15,11 @@ const PREPARE = `git config core.hooksPath ${HOOKS_DIR} || true`;
 
 const notApplicable = (profile: Profile): string | null => (profile.git.isRepo ? null : "not a git repository");
 
+function hooksActive(root: string, profile: Profile): boolean {
+  const prepare = objectAt(readJsonRecord(root, "package.json") ?? {}, "scripts")["prepare"];
+  return profile.git.hooksPath === HOOKS_DIR || (typeof prepare === "string" && prepare.includes("core.hooksPath"));
+}
+
 function activateHooks(ctx: Ctx): Result<readonly Change[], AppError> {
   const { root, profile } = ctx;
   if (profile.git.hooksPath === HOOKS_DIR) return ok([]);
@@ -59,7 +64,7 @@ export const gitPreCommit: Constraint = {
   why: "A commit that fails lint or types never leaves the agent's machine.",
   notApplicable,
   requires: () => [],
-  isInstalled: ({ root, profile }) => exists(root, `${HOOKS_DIR}/pre-commit`) && profile.git.hooksPath === HOOKS_DIR,
+  isInstalled: ({ root, profile }) => exists(root, `${HOOKS_DIR}/pre-commit`) && hooksActive(root, profile),
   install: (ctx) => installHook(ctx, "pre-commit"),
   verify: (ctx) => hookChecks(ctx, "pre-commit"),
 };
@@ -71,7 +76,7 @@ export const gitCommitMsg: Constraint = {
   why: "A predictable history makes reverts and releases mechanical.",
   notApplicable,
   requires: () => [],
-  isInstalled: ({ root, profile }) => exists(root, `${HOOKS_DIR}/commit-msg`) && profile.git.hooksPath === HOOKS_DIR,
+  isInstalled: ({ root, profile }) => exists(root, `${HOOKS_DIR}/commit-msg`) && hooksActive(root, profile),
   install: (ctx) => installHook(ctx, "commit-msg"),
   verify: (ctx) => {
     const hook = `${HOOKS_DIR}/commit-msg`;
