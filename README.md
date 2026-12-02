@@ -31,10 +31,12 @@ Plan and catalog: `planning/plan.md`.
 ## Architecture
 
 ```
-src/domain   pure: types, Result, profile derivation, renderers, parsers (no I/O; enforced by guardrails/import-boundaries)
-src/infra    thin I/O edge: fs (memoized reads), exec, eslint, tsc, gh, git
-src/app      constraints and commands; orchestrate infra with domain, return Result
-src/cli.ts   entry point
+src/core/{domain,infra,app}   language-agnostic: Result, Pack interface, registry, facts, commands, git/Claude/GitHub layers
+src/packs/<id>/{domain,infra,app}   one folder per ecosystem; index.ts exports the Pack
+src/packs/index.ts            the pack registry (injected into the core from src/cli.ts)
+src/cli.ts                    entry point
 ```
+
+Packs stack through `extends`: `js-ts` (base) <- `node`, `react` <- `react-native`, `nextjs`. `detect` activates every pack whose confidence is at least 0.5 plus the packs they extend, and `.guardrails/profile.json` lists them in `packs` with one slice per pack in `stack`. The core never imports a pack (enforced by `.guardrails/layers.json`). See AGENTS.md for how a Python or Go pack would be added.
 
 The repo enforces on itself every constraint it installs elsewhere (`pnpm self-check`). JSON output carries `timingMs` (and `phasesMs` for check, audit and self-check).

@@ -94,3 +94,23 @@ Regla para el agente (AGENTS.md): siempre rama `type/kebab` + PR, nunca push a l
 
 Verificación: `pnpm typecheck` y `pnpm lint`. Tests Vitest de lógica pura escritos, no ejecutados salvo petición. Los tests de reglas (`*.test.mjs`) se generan en el repo destino y los corre `add-rule`/`check`, no yo.
 PR contra main: solo cuando Ivan lo pida (no hay remoto).
+
+## Ecosistemas: núcleo agnóstico + packs (feat/ecosystem-packs)
+
+El núcleo (detect, plan, apply, check, audit, add-rule, self-check, agents-md) orquesta packs y no sabe de ESLint, npm ni TypeScript.
+
+```
+src/core/domain   puro: Result, errores, Pack, Constraint, RepoProfile, resolución de packs, informes, renderers genéricos
+src/core/infra    bordes: fs (lecturas memoizadas), exec, gh, git, hooks, assets
+src/core/app      comandos y orquestación; NUNCA importa src/packs (el registro se inyecta desde cli.ts)
+src/packs/<id>/   domain (puro), infra, app + index.ts con el Pack
+src/packs/index.ts registro de packs
+```
+
+Interfaz `Pack<P>`: `id`, `extends`, `probe` (qué archivos lee el núcleo), `detect(facts) -> { confidence, evidence }`, `profile(facts) -> P`, `constraints` (catálogo propio), `tools` (linter, typecheck, formatter, test), `analyze` (corre las herramientas y devuelve diagnósticos y métricas), `ci` (pasos y gates), `hooks` (pre-commit, hook de edición de Claude). El perfil guarda `packs` activos con confianza y evidencia, y un perfil por pack.
+
+Packs (se apilan): `js-ts` (base), `node`, `react`, `react-native` (+ Expo), `nextjs` (Pages y App Router). `detect` puede activar varios (next + react + js-ts). Reglas reutilizadas del kit y de pixel-kit (`env-only-in-config`, `no-module-cache`); reglas nuevas con test.
+
+Límites verificados por `guardrails/import-boundaries` con `.guardrails/layers.json`: core no importa packs, cada pack solo core y su base, domain sin I/O.
+
+Pack de otro lenguaje (Python, Go): documentado en AGENTS.md, no implementado.
