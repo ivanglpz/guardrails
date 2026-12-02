@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -30,3 +32,32 @@ jobs:
       - run: pnpm run test
       - run: pnpm run build
       - run: node dist/cli.js self-check --offline --json
+
+  status:
+    needs: check
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run build
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: node dist/cli.js pr-status --json --comment --ignore status --ignore-pending --pr ${{ github.event.pull_request.number }} > guardrails-diagnostics.json
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: guardrails-diagnostics
+          path: guardrails-diagnostics.json
+          if-no-files-found: ignore
