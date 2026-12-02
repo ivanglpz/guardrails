@@ -2,10 +2,24 @@
 
 CLI para agentes de IA. Convierte los errores repetidos de un agente en checks deterministas (lint, tipos, hooks, CI) en vez de prosa. Base: la charla "All Code Is Slop (Except Mine)". Next/React/TS primero.
 
+## Objetivo (aclaración de Ivan, prioridad)
+
+El entorno detecta los errores, no la IA. La IA genera, el entorno valida y responde "arregla esto" (archivo, línea, regla, cómo) o "todo bien". Debe ser un entorno más fuerte que el de pixel-kit. Prioridad: análisis estático (ESLint/TS) sobre cualquier prosa.
+
+Estado objetivo: todas las restricciones en `error` con 0 violaciones. Camino: `apply` instala la regla en `warn` si el repo ya la viola, reporta las violaciones, y la sube a `error` solo cuando llega a 0 (automático en el mismo `apply` si ya hay 0; si no, `add-rule <nombre> --promote`).
+
+Capas de aplicación, de la más cercana al agente a la más lejana:
+
+1. hook de Claude (PostToolUse): lint + typecheck tras cada edición, devuelve el error accionable al agente.
+2. pre-commit: eslint en lo staged + typecheck.
+3. commit-msg: Conventional Commits.
+4. CI bloqueante: install, exact-deps, lint, typecheck, test.
+
 ## Principios
 
 - El usuario es una IA: todo comando acepta `--json`, nunca pregunta, nunca borra ni pisa archivos ajenos.
 - Salida estable: `{ ok, command, ...datos }` o `{ ok:false, error:{ code, message, file?, rule?, fix } }`.
+- Comando `check`: corre todo (eslint, tsc, exact-deps, eslint-disable sin razón) y devuelve `diagnostics[]` con `file, line, column, tool, rule, message, fix`; exit 0 = todo bien, 1 = arregla esto. Es el paso "validar" del loop generar-validar de la IA.
 - Exit codes: 0 ok, 1 hallazgos (brechas, violaciones), 2 uso incorrecto, 3 precondición/conflicto/dependencia faltante, 4 verificación fallida tras instalar.
 - Cero dependencias en runtime. Solo `node:*`.
 - No instala paquetes ni usa red: si falta una dependencia, la reporta con el comando exacto.
@@ -14,50 +28,54 @@ CLI para agentes de IA. Convierte los errores repetidos de un agente en checks d
 
 ```
 src/cli.ts              parseo de argumentos y despacho
-src/output.ts           emisión JSON/humano, errores tipados, exit codes
-src/types.ts            Profile, Constraint, Change, Verification
-src/lib/                fs seguro (no pisa), pm, json, exec, eslint (runner)
-src/profile/detect.ts   lee el repo -> Profile (.guardrails/profile.json)
-src/catalog/            una restricción por archivo + index (orden y lookup)
-src/commands/           detect plan apply add-rule audit
-src/agents-md.ts        genera AGENTS.md (flujo detect, plan, apply, audit)
-catalog-assets/         archivos reutilizados de ~/Desktop/me/claude-kit/template
-                        (reglas ESLint kit, .githooks, check-exact-deps, lint-on-edit)
+src/output.ts, errors.ts  emisión JSON/humano, errores tipados, exit codes
+src/lib/                fs seguro (no pisa), json, exec, eslint (runner), assets
+src/profile/            detect -> Profile (.guardrails/profile.json)
+src/catalog/            una restricción por entrada + orden por capa
+src/commands/           detect plan apply add-rule audit check agents-md
+catalog-assets/         reglas ESLint (copiadas del kit o nuevas) + test por regla,
+                        .githooks, check-exact-deps, hook de Claude, config.mjs
 ```
 
-Las reglas se instalan en `eslint/guardrails/` (plugin `guardrails`) y sus niveles viven en `eslint/guardrails/rules.json`. Un único fragmento `eslint/guardrails/config.mjs` lee ese JSON y se importa una vez en `eslint.config.*`.
+Reglas en `eslint/guardrails/` (plugin `guardrails`, niveles en `rules.json`, un único `config.mjs` importado una vez en `eslint.config.*`). Cada regla propia viaja con `rules/<id>.test.mjs` (RuleTester + node:test, sin dependencias).
 
-## Catálogo inicial
+## Catálogo inicial (todas error, 0 violaciones)
 
-| id | capa | origen |
+| id | capa | cómo se verifica |
 | --- | --- | --- |
-| pkg-scripts | api | scripts `lint` y `typecheck` |
-| ts-strict | tipos | tsconfig strict |
+| ts-strict-max | tipos | tsconfig: strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, noImplicitOverride (+ noImplicitReturns, noFallthroughCasesInSwitch) |
+| no-comments | lint | regla propia (kit) |
+| no-any | lint | `@typescript-eslint/no-explicit-any` (cubre `as any`) |
+| no-ts-ignore | lint | `@typescript-eslint/ban-ts-comment`: solo `@ts-expect-error` con razón |
+| no-non-null-assertion | lint | `@typescript-eslint/no-non-null-assertion` |
+| no-enum | lint | regla propia |
+| no-console | lint | core `no-console` |
+| max-complexity, max-function-length | lint | core `complexity` (10), `max-lines-per-function` (40) |
+| no-mutation | lint | reglas propias: `no-mutating-array-methods` (kit, tipada), `no-member-assignment` (props, argumentos, objetos), `no-delete`; core `no-param-reassign` con props |
+| readonly-by-default | lint | `@typescript-eslint/prefer-readonly` + `prefer-readonly-parameter-types` solo si el repo lo tolera (tipada) |
+| require-disable-reason | lint | regla propia (kit) |
 | unused-disable-directives | lint | `reportUnusedDisableDirectives: error` |
-| require-disable-reason | lint | kit |
-| no-default-export | lint | kit |
-| no-mutating-array-methods | lint | kit |
-| no-comments | lint | kit (opinionado) |
-| effects-in-hooks, hook-body-order, restrict-timers | lint (React) | kit |
-| no-manual-memoization | lint (React Compiler) | kit |
-| query-key-constant, cache-policy-constant | lint (TanStack Query) | kit |
-| ts-eslint-strict | lint (tipos) | no-explicit-any, no-floating-promises |
-| exact-deps | api/CI | scripts/check-exact-deps.mjs |
+| no-default-export | lint | regla propia (kit), excepto rutas y configs |
+| import-boundaries | lint | regla propia (kit), capas por `src/features` |
+| no-floating-promises | lint (tipos) | typescript-eslint |
+| React/Next: effects-in-hooks, hook-body-order, restrict-timers, no-manual-memoization, query-key-constant, cache-policy-constant | lint | reglas del kit, según stack |
+| pkg-scripts, exact-deps | api | scripts `lint`/`typecheck`, `check-exact-deps.mjs` |
+| claude-lint-on-edit | hook Claude | lint + typecheck tras cada edición |
+| claude-deny-bypass | hook Claude | deny de `--no-verify`, force push, cambiar hooksPath |
 | git-pre-commit, git-commit-msg | hooks git | kit |
-| ci-workflow | CI | kit |
-| claude-lint-on-edit | hook Claude | kit |
-| claude-deny-bypass | hook Claude | permisos deny (`--no-verify`, force push) |
+| ci-workflow | CI | workflow bloqueante |
 
 ## Orden de trabajo (una rama type/kebab por paso, apiladas, commit por paso)
 
-1. chore/scaffold: package.json, tsconfig, eslint, vitest, este plan.
-2. feat/core-output: tipos, salida, exit codes, parser de args.
-3. feat/detect-command: detect y perfil.
-4. feat/catalog-and-plan: catálogo base (assets reutilizados) y `plan`.
-5. feat/apply-command: `apply` con verificación.
-6. feat/add-rule-command: esqueleto de regla + test + violaciones; `--promote`.
-7. feat/audit-command: métricas.
-8. docs/agents-md: AGENTS.md generado, README.
+1. chore/scaffold: hecho.
+2. feat/core-output: hecho.
+3. feat/detect-command: hecho.
+4. feat/catalog-and-plan: infraestructura ESLint (plugin, rules.json, config.mjs, wiring), catálogo y `plan`.
+5. feat/apply-command: `apply` con verificación por sonda y violaciones existentes.
+6. feat/check-command: `check` con diagnostics accionables y hook de Claude con lint+typecheck.
+7. feat/add-rule-command: esqueleto de regla + test + violaciones; `--promote`.
+8. feat/audit-command: métricas.
+9. docs/agents-md: AGENTS.md generado (detect, plan, apply, check, audit), README.
 
-Verificación: `pnpm typecheck` y `pnpm lint`. Tests Vitest de lógica pura escritos, no ejecutados salvo petición.
+Verificación: `pnpm typecheck` y `pnpm lint`. Tests Vitest de lógica pura escritos, no ejecutados salvo petición. Los tests de reglas (`*.test.mjs`) se generan en el repo destino y los corre `add-rule`/`check`, no yo.
 PR contra main: solo cuando Ivan lo pida (no hay remoto).
