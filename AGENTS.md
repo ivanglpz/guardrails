@@ -11,7 +11,7 @@ You write code; this repo's tooling decides if it is correct. Never judge your o
 2. `pnpm exec guardrails plan --json`: list gaps against the constraint catalog (`items[].status` is `gap`, `installed` or `not-applicable`). If `install` is set, run that command first.
 3. `pnpm exec guardrails apply <id> --json` for each gap, in plan order. It installs the rule, hook or workflow and verifies it. Rules start at `warn` if the repo already violates them and move to `error` once violations reach 0.
 4. `pnpm exec guardrails check --json`: after every change. Fix every entry in `diagnostics[]` (`file`, `line`, `rule`, `message`, `fix`) and run it again until `verdict` is `clean`.
-5. `pnpm exec guardrails audit --json`: metrics (violations, `eslint-disable` without reason, rules at warn, branch protection).
+5. `pnpm exec guardrails audit --json` (or `pnpm exec guardrails self-check --json` for check + audit with eslint and tsc run once, in parallel): metrics (violations, `eslint-disable` without reason, rules at warn, branch protection).
 6. `pnpm exec guardrails add-rule <name> --message "<how to fix>" --selector "<esquery>" --bad "<code>" --good "<code>" --json`: when you were corrected for a mistake a rule could catch, turn the correction into a rule plus test. Clean existing violations to 0, then `add-rule <name> --promote`.
 
 ### Exit codes
