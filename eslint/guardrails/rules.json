@@ -47,7 +47,7 @@
       "typed": true
     },
     "@typescript-eslint/prefer-readonly-parameter-types": {
-      "level": "warn",
+      "level": "error",
       "files": [
         "src/**/*.{ts,tsx}"
       ],
@@ -69,12 +69,47 @@
       "typed": true
     },
     "complexity": {
-      "level": "warn",
+      "level": "error",
       "files": [
         "src/**/*.{ts,tsx}"
       ],
       "options": [
         10
+      ]
+    },
+    "guardrails/import-boundaries": {
+      "level": "error",
+      "files": [
+        "src/**/*.{ts,tsx}"
+      ],
+      "options": [
+        [
+          {
+            "files": "^src/domain/",
+            "forbid": [
+              {
+                "source": "^src/(app|infra)/",
+                "allowTypeImports": false,
+                "message": "src/domain is pure: it may import only other src/domain files and node:path. Move the I/O to src/infra and call it from src/app."
+              },
+              {
+                "source": "^node:(fs|fs/promises|child_process|os|process|net|http|https)$",
+                "allowTypeImports": false,
+                "message": "src/domain is pure: it may import only other src/domain files and node:path. Move the I/O to src/infra and call it from src/app."
+              }
+            ]
+          },
+          {
+            "files": "^src/infra/",
+            "forbid": [
+              {
+                "source": "^src/app/",
+                "allowTypeImports": false,
+                "message": "src/infra is the thin I/O edge: it may import src/domain but never src/app. Move the orchestration to src/app."
+              }
+            ]
+          }
+        ]
       ]
     },
     "guardrails/no-comments": {
@@ -105,19 +140,19 @@
       ]
     },
     "guardrails/no-let": {
-      "level": "warn",
+      "level": "error",
       "files": [
         "src/**/*.{ts,tsx}"
       ]
     },
     "guardrails/no-member-assignment": {
-      "level": "warn",
+      "level": "error",
       "files": [
         "src/**/*.{ts,tsx}"
       ]
     },
     "guardrails/no-mutating-array-methods": {
-      "level": "warn",
+      "level": "error",
       "files": [
         "src/**/*.{ts,tsx}"
       ],
@@ -130,7 +165,7 @@
       ]
     },
     "max-lines-per-function": {
-      "level": "warn",
+      "level": "error",
       "files": [
         "src/**/*.{ts,tsx}"
       ],
