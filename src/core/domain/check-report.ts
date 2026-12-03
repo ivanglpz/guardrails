@@ -3,6 +3,14 @@ import type { PackAnalysis, Skipped } from "./pack.js";
 
 export const DIAGNOSTIC_LIMIT = 200;
 
+export function prioritize(diagnostics: readonly Diagnostic[], limit: number): { readonly items: readonly Diagnostic[]; readonly truncated: boolean } {
+  const errors = diagnostics.filter((item) => item.severity === "error");
+  const warnings = diagnostics.filter((item) => item.severity !== "error");
+  const ordered = [...errors.filter((item) => item.tool === "ratchet"), ...errors.filter((item) => item.tool !== "ratchet")];
+  const room = Math.max(0, limit - ordered.length);
+  return { items: [...ordered, ...warnings.slice(0, room)], truncated: warnings.length > room };
+}
+
 export function summarize(diagnostics: readonly Diagnostic[]): { readonly total: number; readonly errors: number; readonly warnings: number; readonly byTool: Readonly<Record<string, number>> } {
   const byTool = diagnostics.reduce<Readonly<Record<string, number>>>((acc, item) => ({ ...acc, [item.tool]: (acc[item.tool] ?? 0) + 1 }), {});
   return {
@@ -22,6 +30,6 @@ export function renderCheckText(shown: readonly Diagnostic[], summary: ReturnTyp
   if (summary.total === 0) return `todo bien: sin violaciones${skipped.length > 0 ? ` (omitido: ${skipped.map((item) => item.tool).join(", ")})` : ""}`;
   return [
     ...shown.flatMap((item) => [`${item.file}:${item.line}:${item.column} ${item.severity} [${item.rule}] ${item.message}`, `  fix: ${item.fix}`]),
-    `arregla esto: ${summary.errors} errores, ${summary.warnings} avisos${truncated ? ` (mostrando ${DIAGNOSTIC_LIMIT})` : ""}`,
+    `arregla esto: ${summary.errors} errores, ${summary.warnings} avisos${truncated ? ` (mostrando ${shown.length} de ${summary.total}, los errores siempre se muestran)` : ""}`,
   ].join("\n");
 }
