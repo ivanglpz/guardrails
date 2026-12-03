@@ -18,7 +18,9 @@ One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Eve
   plan                         gaps between the repo and the constraint catalog
   apply <id> [--dry-run]       install a constraint and verify it
                                codeowners needs --owner @user; branch-protection --execute runs gh api
-  check [paths...]             every active pack's linters, typechecks and rules: diagnostics with file, line, rule, fix
+  check [paths...] [--no-cache] [--lock-timeout s]
+                               every active pack's linters, typechecks and rules: diagnostics with file, line, rule, fix;
+                               with paths, only those files (tsc errors filtered by path); one heavy run per machine, results cached by tree hash
   add-rule <name> --message ... [--selector --bad --good --files --pack] | --promote
                                scaffold a lint rule + test from a correction (the pack that owns rules)
   audit                        metrics per pack: violations, suppressions without reason, rules in warn
@@ -30,6 +32,7 @@ One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Eve
 
 Global flags: --json  --cwd <dir>  -h   (audit, self-check: --offline skips the GitHub query)
 Exit codes: 0 ok, 1 findings, 2 usage, 3 precondition/conflict/missing dependency, 4 verification failed.
+Env: GUARDRAILS_MAX_JOBS (heavy runs per machine, default 1), GUARDRAILS_LOCK_TIMEOUT_MS, GUARDRAILS_MAX_OLD_SPACE_MB, GUARDRAILS_CACHE_DIR.
 JSON output includes timingMs for the command (check, audit and self-check add phasesMs).
 `;
 

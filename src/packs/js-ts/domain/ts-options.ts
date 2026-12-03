@@ -14,3 +14,7 @@ export function missingStrictOptions(compilerOptions: JsonObject): readonly stri
     .filter(([name, value]) => compilerOptions[name] !== value)
     .map(([name]) => name);
 }
+
+export function tscArgs(buildInfoFile: string): readonly string[] {
+  return ["--noEmit", "--pretty", "false", "--incremental", "--tsBuildInfoFile", buildInfoFile];
+}

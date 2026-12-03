@@ -14,6 +14,14 @@ describe("agents.md block", () => {
     expect(block).toContain("Never push to `main`");
   });
 
+  it("tells agents how to avoid saturating the machine", () => {
+    const block = renderAgentsBlock(profile, [], exec);
+    expect(block).toContain("pnpm exec guardrails check <paths...> --json");
+    expect(block).toContain("otra corrida en curso en <repo>, esperando");
+    expect(block).toContain("Never pass `--incremental false`");
+    expect(block).toContain("GUARDRAILS_MAX_JOBS");
+  });
+
   it("replaces only its own block", () => {
     const first = mergeAgentsMd("# Mine\n", `${BLOCK_START}\na\n${BLOCK_END}\n`);
     const second = mergeAgentsMd(first, `${BLOCK_START}\nb\n${BLOCK_END}\n`);

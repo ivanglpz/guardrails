@@ -8,6 +8,7 @@ export type ErrorCode =
   | "missing-dependency"
   | "unsupported-config"
   | "invalid-name"
+  | "busy"
   | "verify-failed"
   | "internal";
 
@@ -39,6 +40,7 @@ const EXIT_BY_CODE: Readonly<Record<ErrorCode, ExitCode>> = Object.freeze({
   conflict: EXIT.precondition,
   "missing-dependency": EXIT.precondition,
   "unsupported-config": EXIT.precondition,
+  busy: EXIT.precondition,
   "verify-failed": EXIT.verify,
   internal: EXIT.verify,
 });
