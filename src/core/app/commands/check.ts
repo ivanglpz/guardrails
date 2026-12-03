@@ -1,5 +1,4 @@
-import { DIAGNOSTIC_LIMIT, mergeAnalyses, renderCheckText, summarize } from "../../domain/check-report.js";
-import { capped } from "../../domain/diagnostics.js";
+import { DIAGNOSTIC_LIMIT, mergeAnalyses, prioritize, renderCheckText, summarize } from "../../domain/check-report.js";
 import { appError, EXIT } from "../../domain/errors.js";
 import type { AppError } from "../../domain/errors.js";
 import type { Pack } from "../../domain/pack.js";
@@ -24,7 +23,7 @@ export function reportCheck(analysis: Analysis): Result<CommandOutput, AppError>
     return err(appError("missing-dependency", `nothing could run: ${merged.skipped.map((item) => `${item.tool}: ${item.reason}`).join("; ")}`, { fix }));
   }
   const summary = summarize(merged.diagnostics);
-  const shown = capped(merged.diagnostics, DIAGNOSTIC_LIMIT);
+  const shown = prioritize(merged.diagnostics, DIAGNOSTIC_LIMIT);
   const verdict = summary.errors > 0 ? "fix" : summary.warnings > 0 ? "debt" : "clean";
   return ok({
     exit: summary.errors > 0 ? EXIT.findings : EXIT.ok,
