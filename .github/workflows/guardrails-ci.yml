@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node dist/cli.js pr-status --json --comment --ignore status --ignore-pending --pr ${{ github.event.pull_request.number }} > guardrails-diagnostics.json
       - if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: guardrails-diagnostics
           path: guardrails-diagnostics.json
