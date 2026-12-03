@@ -88,7 +88,7 @@ Todos aceptan `--json`, no hacen preguntas y usan los mismos códigos de salida:
 | `detect` | Lee el repo, activa packs y escribe `.guardrails/profile.json` |
 | `plan` | Huecos entre el repo y el catálogo (`gap`, `installed`, `not-applicable`) |
 | `apply <id>` | Instala una restricción y la verifica (`--dry-run`) |
-| `check [rutas]` | Diagnósticos con archivo, línea, regla y cómo arreglarlo |
+| `check [rutas...]` | Diagnósticos con archivo, línea, regla y cómo arreglarlo; con rutas, solo esos archivos |
 | `audit` | Métricas: violaciones, `eslint-disable` sin razón, reglas en warn, protección de rama (`--offline` omite GitHub) |
 | `self-check` | `check` + `audit` en una sola pasada |
 | `add-rule <nombre>` | Crea una regla de lint con su test a partir de una corrección |
@@ -152,6 +152,20 @@ Un pack se activa con confianza de 0,5 o más. Next con React activa `js-ts`, `r
 La cobertura sigue la misma lógica con un piso que solo sube. `exact-deps` también entra al ratchet.
 
 **Learn.** `guardrails learn` lee cuatro fuentes y propone qué instalar o crear: el historial de `check` (`.guardrails/history.jsonl`, una regla que aparece en 3 o más ejecuciones es un patrón), los commits `fix` y `revert`, los comentarios de review y los logs de CI fallidos (los dos últimos con `gh`). Cada propuesta trae la evidencia y el comando: `guardrails apply <id>`, `add-rule` o pagar deuda del baseline, de la mayor a la menor.
+
+## Rendimiento y concurrencia
+
+Varios agentes corriendo `check`, `tsc` y `eslint` sobre todo el repo a la vez dejaron una laptop inutilizable. El CLI lo hace imposible sin que el agente tenga que acordarse de nada, para `check`, `audit`, `self-check` e `init`:
+
+- **Una corrida pesada por máquina y por repo.** Un lock en el directorio de caché del usuario (`~/Library/Caches/guardrails` en macOS, `$XDG_CACHE_HOME/guardrails` o `~/.cache/guardrails` en Linux, o `GUARDRAILS_CACHE_DIR`) guarda el pid de quien lo tiene. La segunda corrida espera en cola y avisa por stderr (`guardrails: otra corrida en curso en <repo>, esperando`); nunca lanza una segunda en paralelo. Si el pid ya no existe (crash, kill) el lock se libera solo. Si la espera pasa de `GUARDRAILS_LOCK_TIMEOUT_MS` (600000 por defecto, o `--lock-timeout <segundos>`), falla con `error[busy]` y exit 3.
+- **Caché por contenido del árbol.** La clave es el hash del contenido de los archivos del repo (tracked y sin trackear, sin `.gitignore`), el HEAD, la rama base, la versión del CLI, los packs y las rutas. Si nada cambió desde la última corrida, devuelve el resultado guardado sin ejecutar `eslint` ni `tsc` (`cached: true` en el JSON). Quien esperaba en la cola también lo aprovecha cuando la corrida anterior ya produjo el resultado. `--no-cache` fuerza una corrida nueva. Solo se guarda un resultado donde todas las herramientas corrieron y la corrida no modificó archivos.
+- **`tsc` incremental por defecto**, con `--tsBuildInfoFile` en el directorio de caché (nunca en el repo). Nunca se pasa `--incremental false`.
+- **Modo por rutas.** `guardrails check src/foo src/bar/x.ts` corre `eslint` solo sobre esas rutas y filtra los errores de `tsc` a esas rutas (el typecheck sigue leyendo el proyecto, pero incremental). Un agente valida su carpeta sin analizar el repo entero.
+- **Tope de procesos y memoria.** `GUARDRAILS_MAX_JOBS` (1 por defecto) es el máximo de corridas pesadas por máquina; con 1, `eslint` y `tsc` también corren uno detrás del otro. Los procesos hijos llevan `NODE_OPTIONS=--max-old-space-size=<GUARDRAILS_MAX_OLD_SPACE_MB>` (2048 por defecto) salvo que ya traigan uno.
+
+El bloque que `init` y `agents-md` escriben en AGENTS.md lo explica a los agentes: validar con rutas, no relanzar mientras una corrida espera, no pasar `--incremental false` ni correr `tsc`/`eslint` a mano sobre todo el repo.
+
+Límite conocido: los hooks generados (`.claude/hooks/guardrails-check.sh`, pre-commit) siguen llamando a `eslint` y al script `typecheck` del repo directamente, sin pasar por el lock.
 
 ## Añadir una regla o un pack
 

@@ -6,7 +6,7 @@ import type { Pack } from "../../domain/pack.js";
 import { andThen, err, ok } from "../../domain/result.js";
 import type { Result } from "../../domain/result.js";
 import type { CommandOutput } from "../../domain/types.js";
-import { analyze } from "../analysis.js";
+import { analyze, optionsFrom } from "../analysis.js";
 import type { Analysis } from "../analysis.js";
 import type { ParsedArgs } from "../args.js";
 import { recordHistory } from "../../infra/learn-sources.js";
@@ -28,7 +28,7 @@ export function reportCheck(analysis: Analysis): Result<CommandOutput, AppError>
   const verdict = summary.errors > 0 ? "fix" : summary.warnings > 0 ? "debt" : "clean";
   return ok({
     exit: summary.errors > 0 ? EXIT.findings : EXIT.ok,
-    data: { verdict, packs: analysis.profile.packs.map((pack) => pack.id), summary, skipped: merged.skipped, truncated: shown.truncated, phasesMs: analysis.phasesMs, diagnostics: shown.items },
+    data: { verdict, cached: analysis.cached, packs: analysis.profile.packs.map((pack) => pack.id), summary, skipped: merged.skipped, truncated: shown.truncated, phasesMs: analysis.phasesMs, diagnostics: shown.items },
     text: renderCheckText(shown.items, summary, shown.truncated, merged.skipped),
   });
 }
@@ -36,5 +36,5 @@ export function reportCheck(analysis: Analysis): Result<CommandOutput, AppError>
 export async function checkCommand(args: ParsedArgs, registry: readonly Pack[]): Promise<Result<CommandOutput, AppError>> {
   const session = buildSession(args.cwd, registry);
   if (!session.ok) return session;
-  return andThen(ok(await analyze(args.cwd, session.value.profile, session.value.packs, args.positionals)), reportCheck);
+  return andThen(await analyze(args.cwd, session.value.profile, session.value.packs, args.positionals, optionsFrom(args)), reportCheck);
 }

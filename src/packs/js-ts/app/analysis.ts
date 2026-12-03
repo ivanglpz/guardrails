@@ -1,6 +1,8 @@
 import type { Ctx } from "../../../core/domain/constraint.js";
 import type { PackAnalysis } from "../../../core/domain/pack.js";
 import { objectAt } from "../../../core/domain/json.js";
+import { readRuntime } from "../../../config/runtime.js";
+import { scopeItems } from "../../../core/domain/perf.js";
 import { timed, timedSync } from "../../../core/app/timing.js";
 import type { Timed } from "../../../core/app/timing.js";
 import { readJsonRecord, exists } from "../../../core/infra/fs.js";
@@ -33,12 +35,17 @@ interface Runs {
 }
 
 async function runTools(root: string, data: JsTsData, paths: readonly string[]): Promise<Runs> {
-  const runs = await timed(async () => {
-    const lint = timed(() => (hasEslint(root) ? lintRepoAsync(root, data, paths) : Promise.resolve(null)));
-    const tsc = timed(() => (data.typescript.present ? runTscAsync(root) : Promise.resolve(null)));
-    return Promise.all([lint, tsc]);
-  });
-  const [lint, tsc] = runs.value;
+  const lintTask = (): Promise<Timed<LintOutcome | null>> => timed(() => (hasEslint(root) ? lintRepoAsync(root, data, paths) : Promise.resolve(null)));
+  const tscTask = async (): Promise<Timed<TscOutcome | null>> => {
+    const run = await timed(() => (data.typescript.present ? runTscAsync(root) : Promise.resolve(null)));
+    return { ...run, value: run.value === null ? null : { ...run.value, diagnostics: scopeItems(run.value.diagnostics, paths) } };
+  };
+  if (readRuntime().maxJobs >= 2) {
+    const [lint, tsc] = await Promise.all([lintTask(), tscTask()]);
+    return { lint, tsc };
+  }
+  const lint = await lintTask();
+  const tsc = await tscTask();
   return { lint, tsc };
 }
 
@@ -110,7 +117,7 @@ function metricsOf(ctx: Ctx, runs: Runs, scan: readonly DisableFinding[], ratche
 export async function analyzeJsTs(ctx: Ctx, paths: readonly string[]): Promise<PackAnalysis> {
   const data = jsTs(ctx.profile);
   const runs = await runTools(ctx.root, data, paths);
-  const scan = timedSync(() => scanDisableDirectives(ctx.root, data));
+  const scan = timedSync(() => scopeItems(scanDisableDirectives(ctx.root, data), paths));
   const base = toolDiagnostics(runs.lint.value, runs.tsc.value, fixesFor(ctx.packs));
   const handled = new Set(base.filter((item) => item.rule === REASON_RULE).map((item) => `${item.file}:${item.line}`));
   const ratchet = ratchetOf(ctx, runs);
@@ -119,7 +126,7 @@ export async function analyzeJsTs(ctx: Ctx, paths: readonly string[]): Promise<P
     pack: "js-ts",
     ran: runs.lint.value?.ran === true || runs.tsc.value?.ran === true,
     debt: Object.fromEntries(ratchet.warnRules.map((rule) => [rule, ratchet.counts[rule] ?? 0])),
-    diagnostics: [...base, ...ratchet.result.regressions.map(ratchetDiagnostic), ...prRuleDiagnostics(ctx, paths), ...dependencyDiagnostics(data), ...disableDiagnostics(scan.value, handled)],
+    diagnostics: [...base, ...ratchet.result.regressions.map(ratchetDiagnostic), ...prRuleDiagnostics(ctx, paths), ...scopeItems(dependencyDiagnostics(data), paths), ...disableDiagnostics(scan.value, handled)],
     skipped: skippedTools(runs.lint.value, runs.tsc.value),
     missingFix: missingFix(data),
     phasesMs: { eslint: runs.lint.ms, tsc: runs.tsc.ms, scan: scan.ms },

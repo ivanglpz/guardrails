@@ -1,4 +1,8 @@
-import { join } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { readRuntime } from "../../../config/runtime.js";
+import { repoKey } from "../../../core/infra/hash.js";
+import { tscArgs } from "../domain/ts-options.js";
 import { parseTscOutput } from "../domain/diagnostics-js.js";
 import type { TscDiagnostic } from "../domain/diagnostics-js.js";
 import { exists } from "../../../core/infra/fs.js";
@@ -11,7 +15,6 @@ export interface TscOutcome {
   readonly error: string | null;
 }
 
-const ARGS = ["--noEmit", "--pretty", "false"] as const;
 const MISSING: TscOutcome = Object.freeze({ ran: false, diagnostics: [], error: "tsc is not installed in node_modules" });
 
 function bin(root: string): string {
@@ -24,10 +27,16 @@ function toOutcome(result: ExecResult): TscOutcome {
   return { ran: true, diagnostics, error: null };
 }
 
+function buildInfoFile(root: string): string {
+  const file = join(readRuntime().cacheDir, "tsbuildinfo", repoKey(root), "tsc.tsbuildinfo");
+  mkdirSync(dirname(file), { recursive: true });
+  return file;
+}
+
 export function runTsc(root: string): TscOutcome {
-  return exists(root, "node_modules/.bin/tsc") ? toOutcome(runSync(bin(root), ARGS, root)) : MISSING;
+  return exists(root, "node_modules/.bin/tsc") ? toOutcome(runSync(bin(root), tscArgs(buildInfoFile(root)), root)) : MISSING;
 }
 
 export async function runTscAsync(root: string): Promise<TscOutcome> {
-  return exists(root, "node_modules/.bin/tsc") ? toOutcome(await runAsync(bin(root), ARGS, root)) : MISSING;
+  return exists(root, "node_modules/.bin/tsc") ? toOutcome(await runAsync(bin(root), tscArgs(buildInfoFile(root)), root)) : MISSING;
 }

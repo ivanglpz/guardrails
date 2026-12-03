@@ -7,7 +7,7 @@ import { andThen, ok } from "../../domain/result.js";
 import type { Result } from "../../domain/result.js";
 import type { CommandOutput } from "../../domain/types.js";
 import { checkProtection } from "../../infra/gh.js";
-import { analyze } from "../analysis.js";
+import { analyze, optionsFrom } from "../analysis.js";
 import type { Analysis } from "../analysis.js";
 import { flagBool } from "../args.js";
 import type { ParsedArgs } from "../args.js";
@@ -36,11 +36,11 @@ export function reportAudit(analysis: Analysis, offline: boolean): Result<Comman
     `branch protection (${profile.git.baseBranch}): ${protection.status}${protection.reason === null ? "" : ` (${protection.reason})`}`,
     failing.length === 0 ? "audit clean" : `fix: ${failing.join("; ")}`,
   ].join("\n");
-  return ok({ exit: failing.length === 0 ? EXIT.ok : EXIT.findings, data: { metrics, failing, phasesMs: analysis.phasesMs }, text });
+  return ok({ exit: failing.length === 0 ? EXIT.ok : EXIT.findings, data: { metrics, failing, cached: analysis.cached, phasesMs: analysis.phasesMs }, text });
 }
 
 export async function auditCommand(args: ParsedArgs, registry: readonly Pack[]): Promise<Result<CommandOutput, AppError>> {
   const session = buildSession(args.cwd, registry);
   if (!session.ok) return session;
-  return andThen(ok(await analyze(args.cwd, session.value.profile, session.value.packs, [])), (analysis) => reportAudit(analysis, flagBool(args, "offline")));
+  return andThen(await analyze(args.cwd, session.value.profile, session.value.packs, [], optionsFrom(args)), (analysis) => reportAudit(analysis, flagBool(args, "offline")));
 }

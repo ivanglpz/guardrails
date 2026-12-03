@@ -38,6 +38,8 @@ const OPTIONS = {
   comment: { type: "boolean" },
   ignore: { type: "string" },
   "ignore-pending": { type: "boolean" },
+  "no-cache": { type: "boolean" },
+  "lock-timeout": { type: "string" },
 } as const;
 
 const isCommand = (value: string): value is CommandName => (COMMANDS as readonly string[]).includes(value);

@@ -16,8 +16,8 @@ function flowSection(g: (args: string) => string): readonly string[] {
     `1. \`${g("detect --json")}\`: read the repo and write \`.guardrails/profile.json\`.`,
     `2. \`${g("plan --json")}\`: list gaps against the constraint catalog (\`items[].status\` is \`gap\`, \`installed\` or \`not-applicable\`). If \`install\` is set, run that command first.`,
     `3. \`${g("apply <id> --json")}\` for each gap, in plan order. It installs the rule, hook or workflow and verifies it. Rules start at \`warn\` if the repo already violates them and move to \`error\` once violations reach 0.`,
-    `4. \`${g("check --json")}\`: after every change. Fix every entry in \`diagnostics[]\` (\`file\`, \`line\`, \`rule\`, \`message\`, \`fix\`) and run it again until \`verdict\` is \`clean\` (or \`debt\`: only warnings inside the baseline remain). The ratchet: a rule at warn may have at most the baseline count of violations, it can only go down, and at 0 it moves to error by itself. More than the baseline is an error \`ratchet/<rule>\`.`,
-    `5. \`${g("audit --json")}\` (or \`${g("self-check --json")}\` for check + audit with eslint and tsc run once, in parallel): metrics (violations, \`eslint-disable\` without reason, rules at warn, branch protection).`,
+    `4. \`${g("check --json")}\`: after every change (inside a task, \`${g("check <paths...> --json")}\` on just your files). Fix every entry in \`diagnostics[]\` (\`file\`, \`line\`, \`rule\`, \`message\`, \`fix\`) and run it again until \`verdict\` is \`clean\` (or \`debt\`: only warnings inside the baseline remain). The ratchet: a rule at warn may have at most the baseline count of violations, it can only go down, and at 0 it moves to error by itself. More than the baseline is an error \`ratchet/<rule>\`.`,
+    `5. \`${g("audit --json")}\` (or \`${g("self-check --json")}\` for check + audit with eslint and tsc run once): metrics (violations, \`eslint-disable\` without reason, rules at warn, branch protection).`,
     `6. \`${g('add-rule <name> --message "<how to fix>" --selector "<esquery>" --bad "<code>" --good "<code>" --json')}\`: when you were corrected for a mistake a rule could catch, turn the correction into a rule plus test. Clean existing violations to 0, then \`add-rule <name> --promote\`.`,
     `7. \`${g("learn --json")}\`: proposes new constraints and rules from your check history, fix commits, review comments and CI failures. Run it after a stretch of work and apply what it proposes with \`apply <id>\` or \`add-rule\`.`,
     "",
@@ -32,6 +32,19 @@ function flowSection(g: (args: string) => string): readonly string[] {
     "| 4 | verification failed after installing: read `checks[]` and `error.fix` |",
     "",
     "Errors in JSON look like `{ ok: false, error: { code, message, file, rule, fix } }`: change `file` as `fix` says.",
+  ];
+}
+
+function performanceSection(g: (args: string) => string): readonly string[] {
+  return [
+    "### Performance: one heavy run per machine",
+    "",
+    "`check`, `audit` and `self-check` run eslint and tsc over the repo. Many agents doing that at once froze a laptop, so the CLI serializes them without you doing anything: a lock per machine and per repo (in the user cache dir, with the pid, so a crashed run frees it), a result cache keyed by the content of the tree, tsc in incremental mode and a memory cap on the child processes.",
+    "",
+    `- Validate your own folder, not the repo: \`${g("check <paths...> --json")}\` lints only those files and keeps the tsc errors that are in those paths. Use the full \`check\` once, before the PR.`,
+    "- If stderr says `otra corrida en curso en <repo>, esperando`, another run holds the lock. Do not start another one, do not kill it, do not run eslint or tsc by hand: wait, the command returns by itself. When it finishes and nothing changed, the answer comes from the cache (`cached: true` in the JSON).",
+    "- Never pass `--incremental false` to tsc and never run `tsc` or `eslint` over the whole repo yourself: use the commands above.",
+    "- `--no-cache` forces a fresh run. `--lock-timeout <seconds>` (or `GUARDRAILS_LOCK_TIMEOUT_MS`, default 600000) sets how long to wait before failing with `error[busy]` (exit 3: wait and run again, do not loop). `GUARDRAILS_MAX_JOBS` (default 1) is the number of heavy runs per machine and `GUARDRAILS_MAX_OLD_SPACE_MB` (default 2048) caps the memory of the child processes.",
   ];
 }
 
@@ -88,7 +101,7 @@ const NEW_PACK_SECTION: readonly string[] = [
 ];
 
 export function renderAgentsBlock(profile: Profile, packs: readonly Pack[], g: (args: string) => string): string {
-  return [BLOCK_START, ...flowSection(g), "", ...prLoopSection(g, profile.git.baseBranch), "", ...packsSection(profile, packs), "", ...NEW_PACK_SECTION, "", ...rulesSection(profile.git.baseBranch), BLOCK_END, ""].join("\n");
+  return [BLOCK_START, ...flowSection(g), "", ...performanceSection(g), "", ...prLoopSection(g, profile.git.baseBranch), "", ...packsSection(profile, packs), "", ...NEW_PACK_SECTION, "", ...rulesSection(profile.git.baseBranch), BLOCK_END, ""].join("\n");
 }
 
 export function mergeAgentsMd(existing: string | null, block: string): string {
