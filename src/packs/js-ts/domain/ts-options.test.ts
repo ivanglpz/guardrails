@@ -5,7 +5,7 @@ describe("tsc arguments", () => {
   it("runs incrementally and never forces a full run", () => {
     const args = tscArgs("/cache/tsc.tsbuildinfo");
     expect(args).toContain("--incremental");
-    expect(args).not.toContain("false");
+    expect(args[args.indexOf("--incremental") + 1]).toBe("--tsBuildInfoFile");
     expect(args.slice(args.indexOf("--tsBuildInfoFile"))).toEqual(["--tsBuildInfoFile", "/cache/tsc.tsbuildinfo"]);
   });
 });
