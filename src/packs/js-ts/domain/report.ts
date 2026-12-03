@@ -94,7 +94,7 @@ export function ratchetDiagnostic(entry: { readonly rule: string; readonly count
     column: 0,
     tool: "ratchet",
     rule: `ratchet/${entry.rule}`,
-    message: `${entry.rule} has ${String(entry.count)} violations, the baseline allows ${String(entry.baseline)}. Violations of a rule at warn can only go down.`,
+    message: `${entry.rule} ${String(entry.count)} > baseline ${String(entry.baseline)}. Violations of a rule at warn can only go down.`,
     severity: "error",
     fix: `Fix the new ${entry.rule} violations listed above (they are the warnings for this rule). When the count reaches 0 the rule is promoted to error by itself.`,
   };
