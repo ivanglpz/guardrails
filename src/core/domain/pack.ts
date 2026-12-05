@@ -32,6 +32,7 @@ export interface Tools {
 export interface CiContribution {
   setup(profile: Profile): readonly string[];
   steps(profile: Profile): readonly string[];
+  ciSteps?(profile: Profile): readonly string[];
   dependabot(profile: Profile): readonly { readonly ecosystem: string; readonly directory: string }[];
   preflight(profile: Profile): AppError | null;
 }

@@ -2,12 +2,16 @@ import type { Profile } from "./types.js";
 
 export const CI_FILE = ".github/workflows/guardrails-ci.yml";
 export const CI_JOB = "check";
+export const STATIC_JOB = "static";
+export const VERIFY_JOB = "verify";
 export const STATUS_JOB = "status";
 
 export interface CiPlan {
   readonly setup: readonly string[];
   readonly steps: readonly string[];
+  readonly ciSteps: readonly string[];
   readonly cliCheck: string;
+  readonly shards: number;
   readonly cliStatus: string;
   readonly dependabot: readonly { readonly ecosystem: string; readonly directory: string }[];
 }
@@ -47,6 +51,56 @@ export function ensureStatusJob(text: string, plan: CiPlan): string {
   return withDepth.includes(`\n  ${STATUS_JOB}:`) ? withDepth : `${withDepth.trimEnd()}\n${statusJob(plan).join("\n")}\n`;
 }
 
+const CACHE_DIR = "${{ runner.temp }}/ci-cache";
+
+function cacheStep(name: string): readonly string[] {
+  const key = `${name}-\${{ runner.os }}-\${{ hashFiles('**/*lock*') }}-\${{ github.base_ref || github.ref_name }}`;
+  return ["      - uses: actions/cache@v4", "        with:", `          path: ${CACHE_DIR}`, `          key: ${key}-\${{ github.sha }}`, "          restore-keys: |", `            ${key}-`];
+}
+
+function staticJob(plan: CiPlan): readonly string[] {
+  const sharded = plan.shards > 1;
+  return [
+    `  ${STATIC_JOB}:`,
+    ...(sharded ? ["    name: static (${{ matrix.shard }})"] : []),
+    "    runs-on: ubuntu-latest",
+    "    timeout-minutes: 20",
+    ...(sharded ? ["    strategy:", "      fail-fast: false", "      matrix:", `        shard: [${Array.from({ length: plan.shards }, (_, index) => String(index)).join(", ")}]`] : []),
+    "    steps:",
+    ...CHECKOUT_FULL,
+    "      - name: Directory for the CLI cache",
+    `        run: echo "GUARDRAILS_CACHE_DIR=${CACHE_DIR}/guardrails" >> "$GITHUB_ENV"`,
+    ...plan.setup,
+    ...cacheStep(sharded ? "static-${{ matrix.shard }}" : "static"),
+    `      - run: ${plan.cliCheck}${sharded ? ` --shard \${{ matrix.shard }}/${String(plan.shards)}` : ""}`,
+  ];
+}
+
+function verifyJob(plan: CiPlan): readonly string[] {
+  return plan.ciSteps.length === 0 ? [] : ["", `  ${VERIFY_JOB}:`, "    runs-on: ubuntu-latest", "    timeout-minutes: 20", "    steps:", "      - uses: actions/checkout@v4", ...plan.setup, ...plan.ciSteps];
+}
+
+function aggregatorJob(plan: CiPlan): readonly string[] {
+  const needs = plan.ciSteps.length === 0 ? [STATIC_JOB] : [STATIC_JOB, VERIFY_JOB];
+  return [
+    "",
+    `  ${CI_JOB}:`,
+    `    name: ${CI_JOB}`,
+    "    if: ${{ always() }}",
+    `    needs: [${needs.join(", ")}]`,
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - name: Every job succeeded",
+    "        env:",
+    "          RESULTS: ${{ join(needs.*.result, ' ') }}",
+    "        run: |",
+    '          echo "results: $RESULTS"',
+    "          for result in $RESULTS; do",
+    '            [ "$result" = "success" ] || { echo "::error::a job did not finish in success ($result)"; exit 1; }',
+    "          done",
+  ];
+}
+
 export function renderCiWorkflow(profile: Profile, plan: CiPlan): string {
   return [
     "name: Guardrails CI",
@@ -64,14 +118,9 @@ export function renderCiWorkflow(profile: Profile, plan: CiPlan): string {
     "  contents: read",
     "",
     "jobs:",
-    `  ${CI_JOB}:`,
-    "    runs-on: ubuntu-latest",
-    "    timeout-minutes: 20",
-    "    steps:",
-    ...CHECKOUT_FULL,
-    ...plan.setup,
-    ...plan.steps,
-    `      - run: ${plan.cliCheck}`,
+    ...staticJob(plan),
+    ...verifyJob(plan),
+    ...aggregatorJob(plan),
     ...statusJob(plan),
     "",
   ].join("\n");

@@ -18,9 +18,9 @@ One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Eve
   plan                         gaps between the repo and the constraint catalog
   apply <id> [--dry-run]       install a constraint and verify it
                                codeowners needs --owner @user; branch-protection --execute runs gh api
-  check [paths...] [--no-cache] [--lock-timeout s]
+  check [paths...] [--shard i/n] [--no-cache] [--lock-timeout s]
                                every active pack's linters, typechecks and rules: diagnostics with file, line, rule, fix;
-                               with paths, only those files (tsc errors filtered by path); one heavy run per machine, results cached by tree hash
+                               with paths, only those files (tsc errors filtered by path); --shard i/n takes the i-th of n slices of the tracked source files (CI matrix); one heavy run per machine, results cached by tree hash
   add-rule <name> --message ... [--selector --bad --good --files --pack] | --promote
                                scaffold a lint rule + test from a correction (the pack that owns rules)
   audit                        metrics per pack: violations, suppressions without reason, rules in warn

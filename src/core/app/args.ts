@@ -24,6 +24,7 @@ const OPTIONS = {
   owner: { type: "string" },
   execute: { type: "boolean" },
   offline: { type: "boolean" },
+  shard: { type: "string" },
   from: { type: "string" },
   message: { type: "string" },
   selector: { type: "string" },

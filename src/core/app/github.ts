@@ -1,4 +1,6 @@
 import { appError } from "../domain/errors.js";
+import { shardsFor } from "../domain/shard.js";
+import { trackedSourceFiles } from "../infra/tracked.js";
 import { stringifyJson } from "../domain/json.js";
 import { andThen, err, map } from "../domain/result.js";
 import type { Check, Profile } from "../domain/types.js";
@@ -65,7 +67,7 @@ export const ciWorkflow: Constraint = {
     })[0];
     return blocked !== undefined
       ? err(blocked)
-      : andThen(writeIfAbsent(ctx.root, CI_FILE, renderCiWorkflow(ctx.profile, ciPlan(ctx.profile, ctx.packs)), "ci-workflow"), (change) =>
+      : andThen(writeIfAbsent(ctx.root, CI_FILE, renderCiWorkflow(ctx.profile, ciPlan(ctx.profile, ctx.packs, shardsFor(trackedSourceFiles(ctx.root).length))), "ci-workflow"), (change) =>
           installed([change], ["Mark the job `check` as a required status check: `guardrails apply branch-protection` does it in the ruleset."]),
         );
   },
