@@ -3,6 +3,11 @@ name: Publish
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, for example v0.3.0
+        required: true
 
 permissions:
   contents: read
@@ -16,16 +21,19 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
           node-version: lts/*
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+      - name: npm with trusted publishing (11.5.1 or newer)
+        run: npm install --global npm@^11.5.1
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Tag matches package.json
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           if [ "$TAG" != "v$VERSION" ]; then
@@ -40,5 +48,3 @@ jobs:
       - run: node scripts/check-pack.mjs
       - run: node dist/cli.js self-check --offline --json
       - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
