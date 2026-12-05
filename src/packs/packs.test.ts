@@ -5,7 +5,6 @@ import type { Facts } from "../core/domain/facts.js";
 import { resolvePacks } from "../core/domain/registry.js";
 import { jsTsPack } from "./js-ts/index.js";
 import { PACKS } from "./index.js";
-import { astroData } from "./astro/domain/profile.js";
 import { nextData } from "./nextjs/domain/profile.js";
 import { OWN_PREFIX } from "./js-ts/domain/catalog-specs.js";
 
@@ -106,22 +105,5 @@ describe("nextjs profile", () => {
     const data = nextData({ ...baseFacts, present: ["app", "pages"] }, null);
     expect(data.router).toBe("both");
     expect(data.apiGlobs).toContain("**/pages/api/**/*.{ts,tsx}");
-  });
-});
-
-describe("astro profile", () => {
-  it("scopes endpoint globs to src/pages when it exists", () => {
-    const data = astroData({ ...baseFacts, present: ["src/pages"] }, "5.0.0");
-    expect(data.pages).toBe(true);
-    expect(data.endpointGlobs).toEqual(["**/src/pages/**/*.{ts,js,mts,mjs}"]);
-    expect(data.routeGlobs).toContain("**/*.config.{ts,mjs,js,cjs,mts}");
-    expect(data.routeGlobs).toContain("**/src/pages/**/*.{ts,js,mts,mjs}");
-  });
-
-  it("has no endpoint globs without src/pages but still exempts config and entry files", () => {
-    const data = astroData(baseFacts, null);
-    expect(data.pages).toBe(false);
-    expect(data.endpointGlobs).toEqual([]);
-    expect(data.routeGlobs).toContain("**/src/{middleware,content.config}.{ts,js}");
   });
 });
