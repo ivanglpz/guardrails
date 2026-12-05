@@ -1,6 +1,6 @@
 {
   "name": "@whil/guardrails",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "CLI for AI agents: turns repeated agent mistakes into deterministic checks (lint, types, hooks, CI).",
   "license": "MIT",
   "author": "Ivan Garcia",
