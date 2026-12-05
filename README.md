@@ -125,8 +125,9 @@ El núcleo no conoce ningún lenguaje: pide a los packs activos sus restriccione
 | `react` | `js-ts` | dependencia `react` | `rules-of-hooks`, `effects-in-hooks`, `no-state-mutation`, `pure-components`, `hook-body-order`, `restrict-timers`; con React Compiler `no-manual-memoization`; con TanStack Query `query-key-constant` y `cache-policy-constant` |
 | `react-native` | `react` | `react-native` o `expo` | `rn-no-heavy-inline-styles`, `rn-virtualized-lists`, `rn-no-logic-in-render`, `rn-native-import-limits`; Jest con `jest-expo` en vez de Vitest |
 | `nextjs` | `react` | dependencia `next` | `next-no-unnecessary-use-client`, `next-server-client-boundary`, `next-thin-routes`, `next-thin-api-routes` (App Router y Pages Router) |
+| `astro` | `js-ts` | dependencia `astro` | `astro-thin-endpoints` (endpoints de `src/pages`); `astro.config.*`, `src/middleware.ts`, `src/content.config.ts` y `src/actions` quedan exentos de `no-default-export`. Con React activa también `react` |
 
-Un pack se activa con confianza de 0,5 o más. Next con React activa `js-ts`, `react` y `nextjs`.
+Un pack se activa con confianza de 0,5 o más. Next con React activa `js-ts`, `react` y `nextjs`; Astro activa `js-ts` y `astro`.
 
 ## Capa de GitHub
 

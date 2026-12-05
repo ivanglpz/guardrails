@@ -43,6 +43,14 @@ describe("pack detection", () => {
     expect(activeIds(withDeps(["expo", "react", "react-native"]))).toEqual(["js-ts", "react", "react-native"]);
   });
 
+  it("stacks astro on js-ts", () => {
+    expect(activeIds(withDeps(["astro"]))).toEqual(["js-ts", "astro"]);
+  });
+
+  it("stacks astro with react islands", () => {
+    expect(activeIds(withDeps(["astro", "react"]))).toEqual(["js-ts", "react", "astro"]);
+  });
+
   it("activates node for servers and for packages with a bin", () => {
     expect(activeIds(withDeps(["express"]))).toEqual(["js-ts", "node"]);
     const withBin: Facts = { ...baseFacts, json: { "package.json": { name: "cli", bin: { cli: "dist/cli.js" } } } };
