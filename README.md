@@ -167,6 +167,8 @@ El bloque que `init` y `agents-md` escriben en AGENTS.md lo explica a los agente
 
 Límite conocido: los hooks generados (`.claude/hooks/guardrails-check.sh`, pre-commit) siguen llamando a `eslint` y al script `typecheck` del repo directamente, sin pasar por el lock.
 
+- **CI en paralelo (lo que hizo pixel-kit en su PR #245).** `check --shard i/n` revisa la i-ésima de n partes de los archivos fuente versionados (reparto por orden alfabético, sin huecos ni solapes). El workflow generado, en repos con 400 o más archivos fuente, corre `static` como matriz de 3 shards, `verify` (tests y build) en paralelo, cachea el directorio del CLI (`actions/cache`, clave por rama y `sha`, con restore por rama) y un job agregador `check` que es el required check. Con el CLI instalado no repite `lint` ni `typecheck`: los cubre `guardrails check` sobre los archivos de `sourceGlobs`; lo que quede fuera de ellos (por ejemplo la config de ESLint) hay que cubrirlo con un job aparte.
+
 ## Añadir una regla o un pack
 
 **Regla.** Cuando la IA recibe una corrección que una regla podría atrapar:

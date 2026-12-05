@@ -1,5 +1,6 @@
 import { appError } from "../../../core/domain/errors.js";
 import type { CiContribution, Commands } from "../../../core/domain/pack.js";
+import type { Profile } from "../../../core/domain/types.js";
 import { jsTs } from "./data.js";
 import type { PackageManager } from "./data.js";
 import { execCommand, installDevCommand, packageRunCommand } from "./profile-pure.js";
@@ -17,6 +18,12 @@ export const JS_TS_COMMANDS: Commands = {
   cliRequirement: (profile) => (jsTs(profile).guardrails.installed ? [] : [{ pkg: "@whil/guardrails", reason: "the CI step runs `guardrails check --json`; add this CLI as a devDependency" }]),
 };
 
+function jsTsSteps(profile: Profile, scripts: readonly ("lint" | "typecheck" | "test" | "build")[]): readonly string[] {
+  const data = jsTs(profile);
+  const run = (script: string): string => `      - run: ${packageRunCommand(data.packageManager, script)}`;
+  return [...(data.exactDeps.script ? ["      - run: node scripts/check-exact-deps.mjs"] : []), ...scripts.filter((name) => data.scripts[name]).map(run)];
+}
+
 export const JS_TS_CI: CiContribution = {
   setup: (profile) => {
     const pm = jsTs(profile).packageManager;
@@ -30,14 +37,8 @@ export const JS_TS_CI: CiContribution = {
       `      - run: ${installCommand(pm)}`,
     ];
   },
-  steps: (profile) => {
-    const data = jsTs(profile);
-    const run = (script: string): string => `      - run: ${packageRunCommand(data.packageManager, script)}`;
-    return [
-      ...(data.exactDeps.script ? ["      - run: node scripts/check-exact-deps.mjs"] : []),
-      ...(["lint", "typecheck", "test", "build"] as const).filter((name) => data.scripts[name]).map(run),
-    ];
-  },
+  steps: (profile) => jsTsSteps(profile, ["lint", "typecheck", "test", "build"]),
+  ciSteps: (profile) => jsTsSteps(profile, jsTs(profile).guardrails.installed ? ["test", "build"] : ["lint", "typecheck", "test", "build"]),
   dependabot: () => [{ ecosystem: "npm", directory: "/" }],
   preflight: (profile) => {
     const data = jsTs(profile);

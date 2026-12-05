@@ -50,6 +50,8 @@ const profile: Profile = deriveProfile(facts, [], []);
 const plan: CiPlan = {
   setup: ["      - uses: actions/setup-node@v4"],
   steps: ["      - run: pnpm run lint", "      - run: pnpm run test"],
+  ciSteps: ["      - run: pnpm run lint", "      - run: pnpm run test"],
+  shards: 3,
   cliCheck: "pnpm exec guardrails check --json",
   cliStatus: "pnpm exec guardrails pr-status --json --comment",
   dependabot: [{ ecosystem: "npm", directory: "/" }],

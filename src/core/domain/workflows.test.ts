@@ -21,6 +21,8 @@ describe("ensureCiStep", () => {
 const plan: CiPlan = {
   setup: ["      - uses: actions/setup-node@v4"],
   steps: ["      - run: pnpm run test"],
+  ciSteps: ["      - run: pnpm run test"],
+  shards: 3,
   cliCheck: "pnpm exec guardrails check --json",
   cliStatus: "pnpm exec guardrails pr-status --json --comment",
   dependabot: [],
@@ -36,6 +38,15 @@ describe("pr feedback job", () => {
     expect(text).toContain("guardrails pr-status --json --comment --pr ${{ github.event.pull_request.number }}");
     expect(text).toContain("actions/upload-artifact@v4");
     expect(text).not.toMatch(/\|\|\s*true|continue-on-error/);
+  });
+
+  it("renders parallel jobs, a sharded static matrix, a cache and an aggregator named check", () => {
+    const text = renderCiWorkflow(profile, plan);
+    expect(text).toContain("shard: [0, 1, 2]");
+    expect(text).toContain("guardrails check --json --shard ${{ matrix.shard }}/3");
+    expect(text).toContain("actions/cache@v4");
+    expect(text).toContain("  check:\n    name: check\n    if: ${{ always() }}\n    needs: [static, verify]");
+    expect(renderCiWorkflow(profile, { ...plan, shards: 1 })).not.toContain("matrix");
   });
 
   it("upgrades an older workflow once", () => {

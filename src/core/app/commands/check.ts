@@ -7,7 +7,10 @@ import type { Result } from "../../domain/result.js";
 import type { CommandOutput } from "../../domain/types.js";
 import { analyze, optionsFrom } from "../analysis.js";
 import type { Analysis } from "../analysis.js";
+import { flagString } from "../args.js";
 import type { ParsedArgs } from "../args.js";
+import { parseShard, pickShard } from "../../domain/shard.js";
+import { trackedSourceFiles } from "../../infra/tracked.js";
 import { recordHistory } from "../../infra/learn-sources.js";
 import { buildSession } from "../session.js";
 
@@ -32,8 +35,17 @@ export function reportCheck(analysis: Analysis): Result<CommandOutput, AppError>
   });
 }
 
+function scopeOf(args: ParsedArgs): Result<readonly string[], AppError> {
+  const raw = flagString(args, "shard");
+  if (raw === undefined) return ok(args.positionals);
+  const shard = parseShard(raw);
+  return shard === null ? err(appError("usage", `--shard expects <index>/<count> with index < count, got "${raw}"`, { fix: "Use for example --shard 0/3, --shard 1/3, --shard 2/3 in a CI matrix." })) : ok(pickShard(trackedSourceFiles(args.cwd), shard));
+}
+
 export async function checkCommand(args: ParsedArgs, registry: readonly Pack[]): Promise<Result<CommandOutput, AppError>> {
   const session = buildSession(args.cwd, registry);
   if (!session.ok) return session;
-  return andThen(await analyze(args.cwd, session.value.profile, session.value.packs, args.positionals, optionsFrom(args)), reportCheck);
+  const scope = scopeOf(args);
+  if (!scope.ok) return scope;
+  return andThen(await analyze(args.cwd, session.value.profile, session.value.packs, scope.value, optionsFrom(args)), reportCheck);
 }
