@@ -18,9 +18,21 @@ function countByRule(diagnostics: readonly { readonly rule: string }[]): Readonl
   return diagnostics.reduce<Readonly<Record<string, number>>>((acc, item) => ({ ...acc, [item.rule]: (acc[item.rule] ?? 0) + 1 }), {});
 }
 
+const RULE_PHASE = /^[^.]+\.rule:/;
+const TOP_RULES = 8;
+
+function timingsOf(phasesMs: Readonly<Record<string, number>>): { readonly ruleMs: Readonly<Record<string, number>>; readonly phasesMs: Readonly<Record<string, number>> } {
+  const entries = Object.entries(phasesMs);
+  const rules = entries.filter(([name]) => RULE_PHASE.test(name)).map(([name, ms]) => [name.replace(RULE_PHASE, ""), ms] as const);
+  return {
+    ruleMs: Object.fromEntries(rules.toSorted((a, b) => b[1] - a[1]).slice(0, TOP_RULES)),
+    phasesMs: Object.fromEntries(entries.filter(([name]) => !RULE_PHASE.test(name))),
+  };
+}
+
 export function reportCheck(analysis: Analysis): Result<CommandOutput, AppError> {
   const merged = mergeAnalyses(analysis.results);
-  if (merged.ran && analysis.full) recordHistory(analysis.root, { at: new Date().toISOString(), rules: countByRule(merged.diagnostics) });
+  if (merged.ran && analysis.full && !analysis.cached) recordHistory(analysis.root, { at: new Date().toISOString(), rules: countByRule(merged.diagnostics), ...timingsOf(analysis.phasesMs) });
   if (!merged.ran) {
     const fix = analysis.results.map((result) => result.missingFix).find((hint) => hint !== null) ?? "Install the tools the active packs need and run `guardrails plan`.";
     return err(appError("missing-dependency", `nothing could run: ${merged.skipped.map((item) => `${item.tool}: ${item.reason}`).join("; ")}`, { fix }));

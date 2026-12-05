@@ -151,7 +151,7 @@ Un pack se activa con confianza de 0,5 o más. Next con React activa `js-ts`, `r
 
 La cobertura sigue la misma lógica con un piso que solo sube. `exact-deps` también entra al ratchet.
 
-**Learn.** `guardrails learn` lee cuatro fuentes y propone qué instalar o crear: el historial de `check` (`.guardrails/history.jsonl`, una regla que aparece en 3 o más ejecuciones es un patrón), los commits `fix` y `revert`, los comentarios de review y los logs de CI fallidos (los dos últimos con `gh`). Cada propuesta trae la evidencia y el comando: `guardrails apply <id>`, `add-rule` o pagar deuda del baseline, de la mayor a la menor.
+**Learn.** `guardrails learn` lee cuatro fuentes y propone qué instalar o crear: el historial de `check` (`.guardrails/history.jsonl`, una regla que aparece en 3 o más ejecuciones es un patrón), los commits `fix` y `revert`, los comentarios de review y los logs de CI fallidos (los dos últimos con `gh`). Además mide su propio costo: `slow-rule` (una regla que domina el tiempo de ESLint), `slow-ci-step` y `duplicate-work` (pasos del CI que dominan el job o repiten lo que ya hace `guardrails check`, leídos de los últimos runs con `gh`) y `noisy-rule` (una regla con 20 o más violaciones que no baja en 3 checks). `guardrails learn --open-issue` los abre como un solo issue (se actualiza en lugar de duplicarse) y `.github/workflows/guardrails-learn.yml` lo corre cada lunes. Ninguna propuesta es apagar un check: son cambios de código, de alcance o de implementación. Cada propuesta trae la evidencia y el comando: `guardrails apply <id>`, `add-rule` o pagar deuda del baseline, de la mayor a la menor.
 
 ## Rendimiento y concurrencia
 
@@ -161,13 +161,15 @@ Varios agentes corriendo `check`, `tsc` y `eslint` sobre todo el repo a la vez d
 - **Caché por contenido del árbol.** La clave es el hash del contenido de los archivos del repo (tracked y sin trackear, sin `.gitignore`), el HEAD, la rama base, la versión del CLI, los packs y las rutas. Si nada cambió desde la última corrida, devuelve el resultado guardado sin ejecutar `eslint` ni `tsc` (`cached: true` en el JSON). Quien esperaba en la cola también lo aprovecha cuando la corrida anterior ya produjo el resultado. `--no-cache` fuerza una corrida nueva. Solo se guarda un resultado donde todas las herramientas corrieron y la corrida no modificó archivos.
 - **`tsc` incremental por defecto**, con `--tsBuildInfoFile` en el directorio de caché (nunca en el repo). Nunca se pasa `--incremental false`.
 - **Modo por rutas.** `guardrails check src/foo src/bar/x.ts` corre `eslint` solo sobre esas rutas y filtra los errores de `tsc` a esas rutas (el typecheck sigue leyendo el proyecto, pero incremental). Un agente valida su carpeta sin analizar el repo entero.
-- **Tope de procesos y memoria.** `GUARDRAILS_MAX_JOBS` (1 por defecto) es el máximo de corridas pesadas por máquina; con 1, `eslint` y `tsc` también corren uno detrás del otro. Los procesos hijos llevan `NODE_OPTIONS=--max-old-space-size=<GUARDRAILS_MAX_OLD_SPACE_MB>` (2048 por defecto) salvo que ya traigan uno.
+- **Tope de procesos y memoria.** `GUARDRAILS_MAX_JOBS` (1 por defecto) es el máximo de corridas pesadas por máquina; `eslint` y `tsc` corren en paralelo dentro de la corrida, y ESLint reparte los archivos en `GUARDRAILS_ESLINT_THREADS` hilos (por defecto `min(4, cpus-1)`; con `GUARDRAILS_MAX_JOBS` mayor se reparte la máquina). Los procesos hijos llevan `NODE_OPTIONS=--max-old-space-size=<GUARDRAILS_MAX_OLD_SPACE_MB>` (2048 por defecto) salvo que ya traigan uno.
 
 El bloque que `init` y `agents-md` escriben en AGENTS.md lo explica a los agentes: validar con rutas, no relanzar mientras una corrida espera, no pasar `--incremental false` ni correr `tsc`/`eslint` a mano sobre todo el repo.
 
 Límite conocido: los hooks generados (`.claude/hooks/guardrails-check.sh`, pre-commit) siguen llamando a `eslint` y al script `typecheck` del repo directamente, sin pasar por el lock.
 
 - **CI en paralelo (lo que hizo pixel-kit en su PR #245).** `check --shard i/n` revisa la i-ésima de n partes de los archivos fuente versionados (reparto por orden alfabético, sin huecos ni solapes). El workflow generado, en repos con 400 o más archivos fuente, corre `static` como matriz de 3 shards, `verify` (tests y build) en paralelo, cachea el directorio del CLI (`actions/cache`, clave por rama y `sha`, con restore por rama) y un job agregador `check` que es el required check. Con el CLI instalado no repite `lint` ni `typecheck`: los cubre `guardrails check` sobre los archivos de `sourceGlobs`; lo que quede fuera de ellos (por ejemplo la config de ESLint) hay que cubrirlo con un job aparte.
+- **Ciclos de imports sin el costo de ESLint.** Si la config de ESLint activa `import/no-cycle`, `check` lo apaga para ESLint y lo calcula con un grafo de imports propio (tsconfig `paths`, `baseUrl`, `extends`, `index`, `.js`→`.ts`, ignora `import type`) en una sola pasada: reporta el mismo `import/no-cycle`, en las mismas líneas y con la misma severidad, así que el baseline y el ratchet no cambian. En un repo Next de ~1800 archivos la regla costaba 81 s de 98 s de ESLint; el grafo tarda 0,14 s. `GUARDRAILS_NATIVE_CYCLES=0` la devuelve a ESLint, y si el grafo falla por cualquier motivo ESLint la sigue ejecutando.
+- **Tiempos medidos.** Cada `check` guarda en `.guardrails/history.jsonl` los ms de las fases y de las reglas más caras; `learn` los usa (ver arriba).
 
 ## Añadir una regla o un pack
 
@@ -187,7 +189,7 @@ Genera la regla y su test en `eslint/guardrails/rules/`, la instala en `warn` y 
 ## Estado y limitaciones
 
 - **Solo JavaScript y TypeScript.** Los cinco packs son de ese ecosistema; Python y Go están documentados, no implementados.
-- **Preparado para npm como `@whil/guardrails`, aún sin primer publish.** Lo probado hasta ahora es ejecutar `node <ruta>/dist/cli.js` sobre fixtures; la instalación desde el registro no está probada.
+- **Publicado en npm como `@whil/guardrails`** (release automático en cada merge, ver Release).
 - **Probado en fixtures**, no en proyectos reales de terceros. El flujo de PR (`pr-status`, `pr-repair`, comentario y artifact del CI) se ejercita en este repo.
 - `init` no instala dependencias salvo con `--install`; si faltan (`eslint`, `typescript-eslint`, el runner de tests), las lista como primer paso.
 - Los hooks y el CI generados asumen GitHub.
@@ -196,29 +198,14 @@ Genera la regla y su test en `eslint/guardrails/rules/`, la instala en `warn` y 
 
 ## Release
 
-El comando sigue siendo `guardrails`. Para publicar una versión:
+Cada merge a `main` publica solo, sin pasos manuales. `.github/workflows/publish.yml` corre cuando `Guardrails CI` termina en verde sobre un push a `main` (no repite lint ni tests: ya los pasó ese commit) y:
 
-```sh
-npm version patch --no-git-tag-version
-git checkout -b chore/release-0.1.1
-git commit -am "chore(release): 0.1.1"
-```
+1. toma la versión más alta entre npm y los tags `v*`; si npm tiene una versión sin tag (el caso de `0.2.1`), la etiqueta en el commit que la puso en `package.json`;
+2. lee los commits desde ese tag y calcula la versión con Conventional Commits: `feat` sube minor, `fix`, `perf` y `revert` suben patch, un `!` o `BREAKING CHANGE` sube major (antes de 1.0 sube minor); `chore`, `docs`, `ci`, `test` y `refactor` no publican nada;
+3. escribe esa versión en `package.json` solo dentro del runner (el repo no recibe un commit de bump, porque `main` está protegida), construye, verifica con `scripts/check-pack.mjs` que el paquete solo contiene `dist`, `catalog-assets`, `README.md`, `LICENSE` y `package.json`, corre `self-check` y publica con `npm publish --provenance --access public` por OIDC (npm trusted publishing, sin token);
+4. crea el tag `vX.Y.Z` y el release de GitHub con las notas generadas.
 
-Abre el PR, espera `check` y `status` en verde y haz merge. Luego, desde `main`:
-
-```sh
-git tag v0.1.1
-git push origin v0.1.1
-```
-
-El tag `v*` dispara `.github/workflows/publish.yml`, que:
-
-1. comprueba que el tag coincida con la versión de `package.json`;
-2. corre versiones exactas, lint, typecheck, tests, build y `self-check`;
-3. verifica con `scripts/check-pack.mjs` que el paquete solo contiene `dist`, `catalog-assets`, `README.md`, `LICENSE` y `package.json`, sin tests y sin archivos de `dist` que no tengan fuente en `src` (el mismo paso corre en el CI de cada PR; `pnpm build` limpia `dist` antes de compilar);
-4. publica con `npm publish --provenance --access public`, con el secret `NPM_TOKEN` del repo.
-
-El primer publish y el `NPM_TOKEN` los pone una persona; el workflow no imprime el token.
+Si npm ya tiene esa versión, salta el publish y solo crea el tag, así que reintentar es seguro (`workflow_dispatch`). La versión de `package.json` en `main` es la del último bump manual; la verdad es el tag y npm. Publica con npm trusted publishing (el Trusted Publisher del paquete apunta a `publish.yml`), sin `NPM_TOKEN`: el run de `v0.2.0` falló con `ENEEDAUTH` (secret aún no creado) y el de `v0.3.0` con `EOTP` (token que pedía OTP).
 
 La procedencia (`--provenance`) solo la acepta npm desde GitHub Actions con un repo público, así que está en el flag del workflow y no en `publishConfig`. Un `npm publish` local no la lleva; si el repo pasara a privado habría que quitar el flag.
 

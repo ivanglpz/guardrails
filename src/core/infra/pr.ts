@@ -10,6 +10,7 @@ import { runAsync, runSync } from "./exec.js";
 import { readText, writeManaged } from "./fs.js";
 
 const LOG_LIMIT = 400000;
+const POLL_SECONDS = 3;
 const FIELDS = "number,url,headRefOid,headRefName,baseRefName,statusCheckRollup";
 
 const ghMissing = (detail: string): AppError =>
@@ -23,13 +24,13 @@ export function readPr(root: string, number: string | undefined): Result<PrInfo,
   return pr === null ? err(ghMissing("unexpected gh output")) : ok(pr);
 }
 
-export function jobLog(root: string, jobId: string): string {
-  const result = runSync("gh", ["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`], root);
+export async function jobLog(root: string, jobId: string): Promise<string> {
+  const result = await runAsync("gh", ["api", "--allow-escape-sequences", `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`], root);
   return result.status === 0 ? result.stdout.slice(-LOG_LIMIT) : `could not download the log of job ${jobId}: ${result.stderr.trim()}`;
 }
 
 export async function waitForChecks(root: string, number: number): Promise<void> {
-  await runAsync("gh", ["pr", "checks", String(number), "--watch"], root);
+  await runAsync("gh", ["pr", "checks", String(number), "--watch", "--interval", String(POLL_SECONDS)], root);
 }
 
 function commentId(root: string, number: number): string | null {

@@ -58,3 +58,13 @@ export function severityOf(configured: unknown): "off" | "warn" | "error" {
   if (value === 2 || value === "error") return "error";
   return value === 1 || value === "warn" ? "warn" : "off";
 }
+
+export function parseTimingTable(text: string): Readonly<Record<string, number>> {
+  return Object.fromEntries(
+    text
+      .split("\n")
+      .map((line) => line.split("|").map((cell) => cell.trim()))
+      .filter((cells) => cells.length === 3 && cells[0] !== "" && Number.isFinite(Number(cells[1])) && cells[1] !== "")
+      .map((cells) => [cells[0] ?? "", Math.round(Number(cells[1]))] as const),
+  );
+}

@@ -6,7 +6,7 @@ import { renderComment } from "../../domain/pr-comment.js";
 import type { PrReport } from "../../domain/pr-comment.js";
 import { attemptsOf, clearPr, failedShas, nextStep, recordFailure, verdictOf } from "../../domain/pr-loop.js";
 import type { Actionable, FailingCheck, LoopState, PrInfo, Verdict } from "../../domain/pr-loop.js";
-import { andThen, ok } from "../../domain/result.js";
+import { ok } from "../../domain/result.js";
 import type { Result } from "../../domain/result.js";
 import type { CommandOutput } from "../../domain/types.js";
 import { jobLog, readLoopState, readPr, upsertComment, waitForChecks, writeLoopState } from "../../infra/pr.js";
@@ -23,10 +23,12 @@ const withFix = (fixes: Fixes, entry: Actionable): Actionable => {
   return known === undefined ? entry : { ...entry, fix: known };
 };
 
-function failingChecks(root: string, pr: PrInfo, ignore: readonly string[], fixes: Fixes): readonly FailingCheck[] {
-  return pr.checks
-    .filter((check) => check.state === "fail" && !ignore.includes(check.name))
-    .map((check) => ({ check: check.name, url: check.url, diagnostics: parseLog(check.name, check.jobId === null ? "" : jobLog(root, check.jobId)).map((entry) => withFix(fixes, entry)) }));
+function failingChecks(root: string, pr: PrInfo, ignore: readonly string[], fixes: Fixes): Promise<readonly FailingCheck[]> {
+  return Promise.all(
+    pr.checks
+      .filter((check) => check.state === "fail" && !ignore.includes(check.name))
+      .map(async (check) => ({ check: check.name, url: check.url, diagnostics: parseLog(check.name, check.jobId === null ? "" : await jobLog(root, check.jobId)).map((entry) => withFix(fixes, entry)) })),
+  );
 }
 
 function settle(root: string, pr: PrInfo, base: Exclude<Verdict, "escalate">, record: boolean): { readonly verdict: Verdict; readonly report: Pick<PrReport, "attempts"> } {
@@ -37,7 +39,7 @@ function settle(root: string, pr: PrInfo, base: Exclude<Verdict, "escalate">, re
   return { verdict: base === "fix" && attempts.left === 0 ? "escalate" : base, report: { attempts } };
 }
 
-function build(root: string, pr: PrInfo, args: ParsedArgs, fixes: Fixes, record: boolean): PrReport {
+async function build(root: string, pr: PrInfo, args: ParsedArgs, fixes: Fixes, record: boolean): Promise<PrReport> {
   const ignore = (flagString(args, "ignore") ?? "").split(",").filter((name) => name !== "");
   const base = verdictOf(pr.checks, ignore, flagBool(args, "ignore-pending"));
   const settled = settle(root, pr, base, record);
@@ -46,7 +48,7 @@ function build(root: string, pr: PrInfo, args: ParsedArgs, fixes: Fixes, record:
     pr: { number: pr.number, url: pr.url, head: pr.head, branch: pr.branch, base: pr.base },
     attempts: settled.report.attempts,
     checks: pr.checks.map(({ name, state, url }) => ({ name, state, url })),
-    failing: base === "fix" ? failingChecks(root, pr, ignore, fixes) : [],
+    failing: base === "fix" ? await failingChecks(root, pr, ignore, fixes) : [],
     next: nextStep(settled.verdict, settled.report.attempts),
   };
 }
@@ -72,11 +74,11 @@ async function load(args: ParsedArgs): Promise<Result<PrInfo, AppError>> {
 async function run(args: ParsedArgs, registry: readonly Pack[], record: boolean): Promise<Result<CommandOutput, AppError>> {
   const session = buildSession(args.cwd, registry);
   const fixes = session.ok ? fixesOf(session.value.packs) : {};
-  return andThen(await load(args), (pr) => {
-    const report = build(args.cwd, pr, args, fixes, record);
-    const commented = flagBool(args, "comment") ? upsertComment(args.cwd, pr.number, renderComment(report)) : null;
-    return ok(output(report, commented));
-  });
+  const loaded = await load(args);
+  if (!loaded.ok) return loaded;
+  const report = await build(args.cwd, loaded.value, args, fixes, record);
+  const commented = flagBool(args, "comment") ? upsertComment(args.cwd, loaded.value.number, renderComment(report)) : null;
+  return ok(output(report, commented));
 }
 
 export const prStatusCommand = (args: ParsedArgs, registry: readonly Pack[]): Promise<Result<CommandOutput, AppError>> => run(args, registry, false);

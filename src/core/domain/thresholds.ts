@@ -10,5 +10,9 @@ export const THRESHOLDS = {
   apiRouteLines: { value: 40, why: "A handler parses the request, calls a service and returns; more is business logic that belongs in a service." },
   inlineStyleProperties: { value: 2, why: "One or two dynamic values (opacity, transform) are legitimate inline; a third means a static style that belongs in StyleSheet.create." },
   repairAttempts: { value: 3, why: "Three fix-push-recheck rounds cover a real mistake and its knock-on failures; a fourth red run means the agent is guessing and a human should look." },
+  slowShare: { value: 0.4, why: "A single rule or CI step that takes 40% of its tool or job is the one place where a fix pays for itself." },
+  slowRuleMs: { value: 10_000, why: "Under ten seconds a rule is not worth replacing; above it, every check and every CI run pays for it." },
+  slowStepMs: { value: 60_000, why: "A minute is the point where an agent waiting on CI stops being a pause and becomes a stall." },
+  noisyCount: { value: 20, why: "Twenty violations that no check has reduced are noise the team has learned to ignore, not debt it is paying." },
   recurringRuns: { value: 3, why: "A rule violated in three separate checks is a pattern, not a slip." },
 } as const satisfies Readonly<Record<string, Threshold>>;
