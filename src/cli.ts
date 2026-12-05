@@ -13,7 +13,8 @@ One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Eve
 
   init [--dry-run] [--install] [--owner @u]
                                detect, pick packs, install the strongest set, set the ratchet baseline
-  learn                        propose new rules from check history, fix commits, reviews and CI failures
+  learn [--open-issue]         propose new rules and speed-ups (slow rules, slow or duplicated CI steps) from check history, fix commits, reviews and CI;
+                               --open-issue files them as one GitHub issue (updated in place)
   detect                       read the repo, activate packs, write .guardrails/profile.json
   plan                         gaps between the repo and the constraint catalog
   apply <id> [--dry-run]       install a constraint and verify it
@@ -32,7 +33,8 @@ One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Eve
 
 Global flags: --json  --cwd <dir>  -h   (audit, self-check: --offline skips the GitHub query)
 Exit codes: 0 ok, 1 findings, 2 usage, 3 precondition/conflict/missing dependency, 4 verification failed.
-Env: GUARDRAILS_MAX_JOBS (heavy runs per machine, default 1), GUARDRAILS_LOCK_TIMEOUT_MS, GUARDRAILS_MAX_OLD_SPACE_MB, GUARDRAILS_CACHE_DIR.
+Env: GUARDRAILS_MAX_JOBS (heavy runs per machine, default 1), GUARDRAILS_LOCK_TIMEOUT_MS, GUARDRAILS_MAX_OLD_SPACE_MB, GUARDRAILS_CACHE_DIR,
+     GUARDRAILS_ESLINT_THREADS (ESLint workers, default min(4, cpus-1)), GUARDRAILS_NATIVE_CYCLES=0 (leave import/no-cycle to ESLint).
 JSON output includes timingMs for the command (check, audit and self-check add phasesMs).
 `;
 

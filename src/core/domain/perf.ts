@@ -13,6 +13,12 @@ export function positiveInt(raw: string | undefined, fallback: number): number {
   return Number.isFinite(value) && value >= 1 ? Math.floor(value) : fallback;
 }
 
+export const MAX_ESLINT_THREADS = 4;
+
+export function defaultEslintThreads(cpus: number, maxJobs: number): number {
+  return Math.max(1, Math.min(MAX_ESLINT_THREADS, Math.floor(cpus / maxJobs) - 1));
+}
+
 export function mergeNodeOptions(existing: string | undefined, maxOldSpaceMb: number): string {
   const current = existing?.trim() ?? "";
   return current.includes(OLD_SPACE_FLAG) ? current : `${current} ${OLD_SPACE_FLAG}=${String(maxOldSpaceMb)}`.trim();

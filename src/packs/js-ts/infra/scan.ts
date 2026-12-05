@@ -12,7 +12,7 @@ export interface DisableFinding {
   readonly hasReason: boolean;
 }
 
-function walk(root: string, rel: string): readonly string[] {
+export function walk(root: string, rel: string): readonly string[] {
   const stat = statSync(join(root, rel), { throwIfNoEntry: false });
   if (stat === undefined) return [];
   if (stat.isFile()) return SOURCE_EXTENSIONS.some((extension) => rel.endsWith(extension)) ? [rel] : [];

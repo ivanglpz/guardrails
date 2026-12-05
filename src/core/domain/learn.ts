@@ -8,16 +8,18 @@ export interface Signal {
 export interface HistoryRecord {
   readonly at: string;
   readonly rules: Readonly<Record<string, number>>;
+  readonly ruleMs?: Readonly<Record<string, number>>;
+  readonly phasesMs?: Readonly<Record<string, number>>;
 }
 
 export interface Evidence {
-  readonly source: "check-history" | "fix-commits" | "reviews" | "ci" | "baseline";
+  readonly source: "check-history" | "fix-commits" | "reviews" | "ci" | "baseline" | "ci-timing";
   readonly count: number;
   readonly sample: string;
 }
 
 export interface Proposal {
-  readonly kind: "install-constraint" | "recurring-violation" | "pay-debt";
+  readonly kind: "install-constraint" | "recurring-violation" | "pay-debt" | "slow-rule" | "noisy-rule" | "slow-ci-step" | "duplicate-work";
   readonly id: string;
   readonly evidence: readonly Evidence[];
   readonly command: string;
@@ -31,7 +33,10 @@ export function parseHistory(text: string | null): readonly HistoryRecord[] {
   return (text ?? "").split("\n").flatMap((line) => {
     if (line.trim() === "") return [];
     const parsed: unknown = safeParse(line);
-    return isRecord(parsed) && typeof parsed["at"] === "string" && isRecord(parsed["rules"]) ? [{ at: parsed["at"], rules: numericRecord(parsed["rules"]) }] : [];
+    if (!isRecord(parsed) || typeof parsed["at"] !== "string" || !isRecord(parsed["rules"])) return [];
+    const ruleMs = isRecord(parsed["ruleMs"]) ? { ruleMs: numericRecord(parsed["ruleMs"]) } : {};
+    const phasesMs = isRecord(parsed["phasesMs"]) ? { phasesMs: numericRecord(parsed["phasesMs"]) } : {};
+    return [{ at: parsed["at"], rules: numericRecord(parsed["rules"]), ...ruleMs, ...phasesMs }];
   });
 }
 

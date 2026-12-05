@@ -1,3 +1,4 @@
+import type { Violation } from "../../../core/domain/diagnostics.js";
 import type { Ctx } from "../../../core/domain/constraint.js";
 import type { PackAnalysis } from "../../../core/domain/pack.js";
 import { objectAt } from "../../../core/domain/json.js";
@@ -15,8 +16,9 @@ import type { RatchetResult } from "../../../core/domain/ratchet.js";
 import { readBaseline, writeBaseline } from "../../../core/infra/baseline.js";
 import { missingStrictOptions } from "../domain/ts-options.js";
 import type { LintOutcome } from "../domain/eslint-output.js";
-import { hasEslint, lintRepoAsync } from "../infra/eslint.js";
-import { scanDisableDirectives } from "../infra/scan.js";
+import { hasEslint, lintRepoAsync, ruleSeverity } from "../infra/eslint.js";
+import { CYCLE_RULE, scanCycles } from "../infra/cycles.js";
+import { scanDisableDirectives, sourceRoots, walk } from "../infra/scan.js";
 import type { DisableFinding } from "../infra/scan.js";
 import { runTscAsync } from "../infra/tsc.js";
 import type { TscOutcome } from "../infra/tsc.js";
@@ -32,21 +34,45 @@ function missingFix(data: JsTsData): string {
 interface Runs {
   readonly lint: Timed<LintOutcome | null>;
   readonly tsc: Timed<TscOutcome | null>;
+  readonly ruleMs: Readonly<Record<string, number>>;
+  readonly cyclesMs: number | null;
+}
+
+interface LintResult {
+  readonly outcome: LintOutcome | null;
+  readonly ruleMs: Readonly<Record<string, number>>;
+  readonly cyclesMs: number | null;
+}
+
+const SAMPLE_FILE = /\.[cm]?tsx?$/;
+
+function nativeCycles(root: string, data: JsTsData, paths: readonly string[]): Timed<readonly Violation[] | null> {
+  const sample = readRuntime().nativeCycles ? sourceRoots(data).flatMap((dir) => walk(root, dir)).find((file) => SAMPLE_FILE.test(file)) : undefined;
+  const severity = sample === undefined ? "off" : ruleSeverity(root, sample, CYCLE_RULE);
+  return timedSync(() => (severity === "off" ? null : scopeItems(scanCycles(root, sourceRoots(data), severity) ?? [], paths)));
+}
+
+async function lintAll(root: string, data: JsTsData, paths: readonly string[]): Promise<LintResult> {
+  if (!hasEslint(root)) return { outcome: null, ruleMs: {}, cyclesMs: null };
+  const cycles = nativeCycles(root, data, paths);
+  const options = { threads: readRuntime().eslintThreads, disabledRules: cycles.value === null ? [] : [CYCLE_RULE] };
+  const run = await lintRepoAsync(root, data, paths, options);
+  const outcome = cycles.value === null || !run.outcome.ran ? run.outcome : { ...run.outcome, violations: [...run.outcome.violations, ...cycles.value] };
+  return { outcome, ruleMs: run.ruleMs, cyclesMs: cycles.value === null ? null : cycles.ms };
 }
 
 async function runTools(root: string, data: JsTsData, paths: readonly string[]): Promise<Runs> {
-  const lintTask = (): Promise<Timed<LintOutcome | null>> => timed(() => (hasEslint(root) ? lintRepoAsync(root, data, paths) : Promise.resolve(null)));
+  const lintTask = (): Promise<Timed<LintResult>> => timed(() => lintAll(root, data, paths));
   const tscTask = async (): Promise<Timed<TscOutcome | null>> => {
     const run = await timed(() => (data.typescript.present ? runTscAsync(root) : Promise.resolve(null)));
     return { ...run, value: run.value === null ? null : { ...run.value, diagnostics: scopeItems(run.value.diagnostics, paths) } };
   };
-  if (readRuntime().maxJobs >= 2) {
-    const [lint, tsc] = await Promise.all([lintTask(), tscTask()]);
-    return { lint, tsc };
-  }
-  const lint = await lintTask();
-  const tsc = await tscTask();
-  return { lint, tsc };
+  const [lint, tsc] = await Promise.all([lintTask(), tscTask()]);
+  return { lint: { value: lint.value.outcome, ms: lint.ms }, tsc, ruleMs: lint.value.ruleMs, cyclesMs: lint.value.cyclesMs };
+}
+
+function ruleTimings(ruleMs: Readonly<Record<string, number>>): Readonly<Record<string, number>> {
+  return Object.fromEntries(Object.entries(ruleMs).map(([rule, ms]) => [`rule:${rule}`, ms]));
 }
 
 function typeMetric(root: string, runs: Runs): { readonly errors: number | null; readonly missingStrictOptions: readonly string[] } {
@@ -129,7 +155,7 @@ export async function analyzeJsTs(ctx: Ctx, paths: readonly string[]): Promise<P
     diagnostics: [...base, ...ratchet.result.regressions.map(ratchetDiagnostic), ...prRuleDiagnostics(ctx, paths), ...scopeItems(dependencyDiagnostics(data), paths), ...disableDiagnostics(scan.value, handled)],
     skipped: skippedTools(runs.lint.value, runs.tsc.value),
     missingFix: missingFix(data),
-    phasesMs: { eslint: runs.lint.ms, tsc: runs.tsc.ms, scan: scan.ms },
+    phasesMs: { eslint: runs.lint.ms, tsc: runs.tsc.ms, scan: scan.ms, ...(runs.cyclesMs === null ? {} : { cycles: runs.cyclesMs }), ...ruleTimings(runs.ruleMs) },
     ...metricsOf(ctx, runs, scan.value, ratchet, promoted),
   };
 }
