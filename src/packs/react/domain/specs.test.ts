@@ -15,7 +15,11 @@ const profile = (react: Readonly<Record<string, unknown>>): Profile => ({
   config: DEFAULT_CONFIG,
 });
 
-const applies = (id: string, react: Readonly<Record<string, unknown>>): string | null => REACT_SPECS.find((spec) => spec.id === id)?.applies?.(profile(react)) ?? "missing spec";
+const applies = (id: string, react: Readonly<Record<string, unknown>>): string | null => {
+  const spec = REACT_SPECS.find((item) => item.id === id);
+  if (spec?.applies === undefined) throw new Error(`no spec with applies: ${id}`);
+  return spec.applies(profile(react));
+};
 
 describe("react specs", () => {
   it("applies no-manual-memoization only with the compiler", () => {
