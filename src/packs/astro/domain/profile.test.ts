@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from "../../../core/domain/config.js";
 import { describe, expect, it } from "vitest";
 import type { Facts } from "../../../core/domain/facts.js";
 import { astroData } from "./profile.js";
@@ -11,6 +12,8 @@ const baseFacts: Facts = {
   tree: [],
   workflows: [],
   git: { isRepo: true, hooksPath: null, baseBranch: "main", originUrl: null },
+  config: DEFAULT_CONFIG,
+  codeDirs: [],
 };
 
 describe("astroData", () => {

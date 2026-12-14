@@ -99,3 +99,34 @@ export function ratchetDiagnostic(entry: { readonly rule: string; readonly count
     fix: `Fix the new ${entry.rule} violations listed above (they are the warnings for this rule). When the count reaches 0 the rule is promoted to error by itself.`,
   };
 }
+
+export function withoutIgnored(lint: LintOutcome | null, isIgnored: (rule: string) => boolean): LintOutcome | null {
+  return lint === null ? null : { ...lint, violations: lint.violations.filter((item) => !isIgnored(item.rule)), fatal: lint.fatal.filter((item) => !isIgnored(item.rule)) };
+}
+
+const RANK: Readonly<Record<string, number>> = { off: 0, warn: 1, error: 2 };
+
+export interface RuleOverride {
+  readonly rule: string;
+  readonly expected: string;
+  readonly actual: string;
+}
+
+export function findOverrides(expected: Readonly<Record<string, string>>, resolved: Readonly<Record<string, string>>): readonly RuleOverride[] {
+  return Object.entries(expected)
+    .filter(([rule, level]) => resolved[rule] !== undefined && (RANK[resolved[rule] ?? "error"] ?? 2) < (RANK[level] ?? 0))
+    .map(([rule, level]) => ({ rule, expected: level, actual: resolved[rule] ?? "off" }));
+}
+
+export function overrideDiagnostic(entry: RuleOverride, file: string): Diagnostic {
+  return {
+    file,
+    line: 0,
+    column: 0,
+    tool: "override",
+    rule: `override/${entry.rule}`,
+    message: `${file} lowers ${entry.rule} to ${entry.actual} after guardrailsConfig; guardrails registers it at ${entry.expected}.`,
+    severity: "warn",
+    fix: `Delete the override of ${entry.rule} in ${file}. If the repo still has violations, keep the rule at warn in eslint/guardrails/rules.json so the ratchet counts them and moves it to error at 0.`,
+  };
+}

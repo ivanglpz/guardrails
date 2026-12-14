@@ -5,6 +5,8 @@ export interface ReactData {
   readonly version: string | null;
   readonly compiler: boolean;
   readonly tanstackQuery: boolean;
+  readonly hooksPlugin?: boolean;
+  readonly hooksSetState?: boolean;
 }
 
 const EMPTY: ReactData = { version: null, compiler: false, tanstackQuery: false };

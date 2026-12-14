@@ -9,7 +9,11 @@ import { analyze, optionsFrom } from "../analysis.js";
 import type { Analysis } from "../analysis.js";
 import { flagString } from "../args.js";
 import type { ParsedArgs } from "../args.js";
-import { parseShard, pickShard } from "../../domain/shard.js";
+import { parseShard, pickShard, shardFile } from "../../domain/shard.js";
+import type { Shard } from "../../domain/shard.js";
+import { writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
 import { trackedSourceFiles } from "../../infra/tracked.js";
 import { recordHistory } from "../../infra/learn-sources.js";
 import { buildSession } from "../session.js";
@@ -47,11 +51,24 @@ export function reportCheck(analysis: Analysis): Result<CommandOutput, AppError>
   });
 }
 
-function scopeOf(args: ParsedArgs): Result<readonly string[], AppError> {
+interface Scope {
+  readonly paths: readonly string[];
+  readonly shard: Shard | null;
+}
+
+function scopeOf(args: ParsedArgs): Result<Scope, AppError> {
   const raw = flagString(args, "shard");
-  if (raw === undefined) return ok(args.positionals);
+  if (raw === undefined) return ok({ paths: args.positionals, shard: null });
   const shard = parseShard(raw);
-  return shard === null ? err(appError("usage", `--shard expects <index>/<count> with index < count, got "${raw}"`, { fix: "Use for example --shard 0/3, --shard 1/3, --shard 2/3 in a CI matrix." })) : ok(pickShard(trackedSourceFiles(args.cwd), shard));
+  return shard === null ? err(appError("usage", `--shard expects <index>/<count> with index < count, got "${raw}"`, { fix: "Use for example --shard 0/3, --shard 1/3, --shard 2/3 in a CI matrix." })) : ok({ paths: pickShard(trackedSourceFiles(args.cwd), shard), shard });
+}
+
+function writeCounts(args: ParsedArgs, scope: Scope, analysis: Analysis): void {
+  const out = flagString(args, "counts-out");
+  if (out === undefined || scope.shard === null) return;
+  const file = resolve(args.cwd, out);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(shardFile(scope.shard, analysis.results))}\n`);
 }
 
 export async function checkCommand(args: ParsedArgs, registry: readonly Pack[]): Promise<Result<CommandOutput, AppError>> {
@@ -59,5 +76,7 @@ export async function checkCommand(args: ParsedArgs, registry: readonly Pack[]):
   if (!session.ok) return session;
   const scope = scopeOf(args);
   if (!scope.ok) return scope;
-  return andThen(await analyze(args.cwd, session.value.profile, session.value.packs, scope.value, optionsFrom(args)), reportCheck);
+  const analysis = await analyze(args.cwd, session.value.profile, session.value.packs, scope.value.paths, optionsFrom(args));
+  if (analysis.ok) writeCounts(args, scope.value, analysis.value);
+  return andThen(analysis, reportCheck);
 }

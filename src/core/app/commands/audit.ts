@@ -19,7 +19,7 @@ const LAYER_CONSTRAINTS = { claudeHook: "claude-check-on-edit", preCommit: "git-
 export function reportAudit(analysis: Analysis, offline: boolean): Result<CommandOutput, AppError> {
   const { root, profile, packs } = analysis;
   const ctx = { root, profile, packs };
-  const applicable = catalogOf(packs).filter((entry) => entry.constraint.notApplicable(profile) === null);
+  const applicable = catalogOf(packs).filter((entry) => entry.constraint.notApplicable(profile) === null && !(entry.constraint.id in profile.config.declined));
   const installed = applicable.filter((entry) => entry.constraint.isInstalled(ctx));
   const protection = offline ? protectionUnknown("offline: --offline skips the GitHub query") : checkProtection(root, profile.git.remote, profile.git.baseBranch);
   const failing = failingReasons({ packFailing: analysis.results.flatMap((result) => result.failing), protection, notInstalled: applicable.length - installed.length });

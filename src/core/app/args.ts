@@ -4,7 +4,7 @@ import type { AppError } from "../domain/errors.js";
 import { err, fromThrowing, ok } from "../domain/result.js";
 import type { Result } from "../domain/result.js";
 
-export const COMMANDS = ["detect", "plan", "apply", "check", "add-rule", "audit", "agents-md", "self-check", "init", "learn", "pr-status", "pr-repair"] as const;
+export const COMMANDS = ["detect", "plan", "apply", "check", "ratchet", "add-rule", "audit", "agents-md", "self-check", "init", "learn", "pr-status", "pr-repair"] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
 export interface ParsedArgs {
@@ -40,6 +40,7 @@ const OPTIONS = {
   comment: { type: "boolean" },
   ignore: { type: "string" },
   "ignore-pending": { type: "boolean" },
+  "counts-out": { type: "string" },
   "no-cache": { type: "boolean" },
   "lock-timeout": { type: "string" },
 } as const;

@@ -1,5 +1,6 @@
 import type { Pack, TestingSpec } from "../../../core/domain/pack.js";
 import { isRecord, parseStrictJson } from "../../../core/domain/json.js";
+import { testsLocation } from "../../../core/domain/config.js";
 import { jsTs } from "./data.js";
 
 export const VITEST_SPEC: TestingSpec = {
@@ -10,12 +11,14 @@ export const VITEST_SPEC: TestingSpec = {
   coverageSummary: "coverage/coverage-summary.json",
   config: (profile) => {
     const dir = jsTs(profile).paths.srcDir ?? ".";
+    const location = testsLocation(profile.config);
+    const include = location.kind === "mirror" ? `["${location.dir}/**/*.test.{ts,tsx}", "${dir}/**/*.test.{ts,tsx}"]` : `["${dir}/**/*.test.{ts,tsx}"]`;
     return [
       'import { defineConfig } from "vitest/config";',
       "",
       "export default defineConfig({",
       "  test: {",
-      `    include: ["${dir}/**/*.test.{ts,tsx}"],`,
+      `    include: ${include},`,
       `    coverage: { provider: "v8", reporter: ["json-summary", "text-summary"], reportsDirectory: "coverage", include: ["${dir}/**/*.{ts,tsx}"] },`,
       "  },",
       "});",

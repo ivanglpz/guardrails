@@ -1,3 +1,4 @@
+import type { GuardrailsConfig } from "./config.js";
 import type { ExitCode } from "./errors.js";
 
 export type JsonObject = Readonly<Record<string, unknown>>;
@@ -22,6 +23,7 @@ export interface Profile {
   readonly ci: { readonly github: boolean; readonly workflows: readonly string[] };
   readonly claude: { readonly dir: boolean; readonly settings: boolean };
   readonly agentsMd: boolean;
+  readonly config: GuardrailsConfig;
 }
 
 export interface Change {

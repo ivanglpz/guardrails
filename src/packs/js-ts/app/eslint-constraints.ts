@@ -50,6 +50,12 @@ function entryFor(def: RuleDef, profile: Profile, level: RuleEntry["level"]): Ru
   };
 }
 
+export function inScope(entry: RuleEntry | undefined, def: RuleDef, profile: Profile): boolean {
+  if (entry === undefined) return false;
+  const expected = entryFor(def, profile, entry.level);
+  return JSON.stringify(entry.files) === JSON.stringify(expected.files) && JSON.stringify(entry.ignores ?? []) === JSON.stringify(expected.ignores ?? []);
+}
+
 function warnState(ctx: Ctx, current: RulesState, defs: readonly RuleDef[], linterWarn: boolean): RulesState {
   const config = jsTs(ctx.profile).eslint.config;
   const configText = config === null ? "" : (readText(ctx.root, config) ?? "");
@@ -149,9 +155,9 @@ export function eslintConstraint(spec: EslintSpec): Constraint {
     why: spec.why,
     notApplicable: (profile) => baseNotApplicable(profile) ?? spec.applies?.(profile) ?? null,
     requires: (profile) => requirements(profile, usesTs),
-    isInstalled: ({ root }) => {
+    isInstalled: ({ root, profile }) => {
       const state = readState(root);
-      return state.ok && spec.rules.every((def) => state.value.rules[def.name] !== undefined);
+      return state.ok && spec.rules.every((def) => inScope(state.value.rules[def.name], def, profile));
     },
     install: (ctx) => installEslintRules(ctx, spec.rules, false),
     verify: (ctx) => verifyEslintRules(ctx, spec.rules),

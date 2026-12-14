@@ -43,7 +43,7 @@ function cliVersion(): string {
 }
 
 function keyOf(root: string, profile: Profile, packs: readonly Pack[], scope: readonly string[]): string | null {
-  const extra = [`cli:${cliVersion()}`, `packs:${packs.map((pack) => pack.id).join(",")}`, `scope:${scope.join(",")}`, `node:${process.version}`];
+  const extra = [`cli:${cliVersion()}`, `packs:${packs.map((pack) => pack.id).join(",")}`, `scope:${scope.join(",")}`, `config:${JSON.stringify(profile.config)}`, `node:${process.version}`];
   return treeKey(root, extra, profile.git.baseBranch);
 }
 

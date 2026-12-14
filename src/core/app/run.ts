@@ -13,6 +13,7 @@ import { checkCommand } from "./commands/check.js";
 import { detectCommand } from "./commands/detect.js";
 import { prRepairCommand, prStatusCommand } from "./commands/pr-status.js";
 import { planCommand } from "./commands/plan.js";
+import { ratchetCommand } from "./commands/ratchet.js";
 import { initCommand } from "./commands/init.js";
 import { learnCommand } from "./commands/learn.js";
 import { selfCheckCommand } from "./commands/self-check.js";
@@ -24,6 +25,7 @@ const HANDLERS: Readonly<Record<Exclude<ParsedArgs["command"], "help">, Handler>
   plan: planCommand,
   apply: applyCommand,
   check: checkCommand,
+  ratchet: ratchetCommand,
   "add-rule": addRuleCommand,
   audit: auditCommand,
   "agents-md": (args, registry) => agentsMdCommand(args.cwd, registry),

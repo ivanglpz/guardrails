@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from "../../../core/domain/config.js";
 import { describe, expect, it } from "vitest";
 import { THRESHOLDS } from "../../../core/domain/thresholds.js";
 import type { Profile } from "../../../core/domain/types.js";
@@ -10,6 +11,7 @@ const profileWith = (stack: Profile["stack"]): Profile => ({
   packs: [],
   stack,
   git: { isRepo: true, hooksPath: null, baseBranch: "main", remote: null },
+  config: DEFAULT_CONFIG,
   ci: { github: false, workflows: [] },
   claude: { dir: false, settings: false },
   agentsMd: false,

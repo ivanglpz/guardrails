@@ -16,6 +16,7 @@ export function ciPlan(profile: Profile, packs: readonly Pack[], shards = 1): Ci
     ciSteps: contributions.flatMap((ci) => (ci.ciSteps ?? ci.steps)(profile)),
     shards,
     cliCheck: commandsOf(packs)?.exec(profile, "guardrails", "check --json") ?? "guardrails check --json",
+    cliRatchet: commandsOf(packs)?.exec(profile, "guardrails", "ratchet guardrails-ratchet/*.json --json") ?? "guardrails ratchet guardrails-ratchet/*.json --json",
     cliStatus: commandsOf(packs)?.exec(profile, "guardrails", STATUS_ARGS) ?? `guardrails ${STATUS_ARGS}`,
     dependabot: contributions.flatMap((ci) => ci.dependabot(profile)),
   };

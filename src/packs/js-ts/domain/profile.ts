@@ -2,7 +2,8 @@ import type { Facts, Probe } from "../../../core/domain/facts.js";
 import { isRecord, objectAt } from "../../../core/domain/json.js";
 import type { JsonObject } from "../../../core/domain/types.js";
 import type { JsTsData, LayerRule } from "./data.js";
-import { HOOK_GLOBS, cleanVersion, findLooseDependencies, pickPackageManager, sourceGlobsFor } from "./profile-pure.js";
+import { HOOK_GLOBS, cleanVersion, findLooseDependencies, pickPackageManager, sourceRootsFor } from "./profile-pure.js";
+import { testsLocation } from "../../../core/domain/config.js";
 
 export const GUARDRAILS_CONFIG_IMPORT = "eslint/guardrails/config.mjs";
 export const ESLINT_FLAT_CONFIGS: readonly string[] = ["eslint.config.mjs", "eslint.config.js", "eslint.config.cjs", "eslint.config.ts", "eslint.config.mts", "eslint.config.cts"];
@@ -74,13 +75,26 @@ function layerRulesOf(facts: Facts): readonly LayerRule[] {
   });
 }
 
+function tsconfigInclude(facts: Facts): readonly string[] {
+  const include = facts.json["tsconfig.json"]?.["include"];
+  return Array.isArray(include) ? (include as readonly unknown[]).filter((item): item is string => typeof item === "string") : [];
+}
+
 function pathsOf(facts: Facts): JsTsData["paths"] {
-  const globs = sourceGlobsFor(facts.topLevel);
+  const location = testsLocation(facts.config);
+  const roots = sourceRootsFor({
+    topLevel: facts.topLevel,
+    codeDirs: facts.codeDirs,
+    tsconfigInclude: tsconfigInclude(facts),
+    expoRouter: "expo-router" in stringRecord({ ...stringRecord(facts.json["package.json"]?.["dependencies"]), ...stringRecord(facts.json["package.json"]?.["devDependencies"]) }),
+    mirrorDir: location.kind === "mirror" ? location.dir : null,
+  });
   return {
-    srcDir: globs.srcDir,
+    srcDir: roots.srcDir,
     featuresDir: facts.present.includes("src/features") ? "src/features" : null,
     layerRoots: layerRoots(facts.tree),
-    sourceGlobs: globs.globs,
+    sourceRoots: roots.roots,
+    sourceGlobs: roots.globs,
     routeGlobs: ["**/*.config.{ts,mjs,js,cjs,mts}"],
     hookGlobs: HOOK_GLOBS,
   };

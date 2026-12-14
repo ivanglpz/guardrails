@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ensureCiStep, ensureStatusJob, renderCiWorkflow, renderRuleset, statusJob } from "./workflows.js";
+import { ensureCiStep, ensureRatchetJob, ensureStatusJob, renderCiWorkflow, renderRuleset, statusJob } from "./workflows.js";
 import type { CiPlan } from "./workflows.js";
 import type { Profile } from "./types.js";
 
@@ -24,6 +24,7 @@ const plan: CiPlan = {
   ciSteps: ["      - run: pnpm run test"],
   shards: 3,
   cliCheck: "pnpm exec guardrails check --json",
+  cliRatchet: "guardrails ratchet guardrails-ratchet/*.json",
   cliStatus: "pnpm exec guardrails pr-status --json --comment",
   dependabot: [],
 };
@@ -45,7 +46,10 @@ describe("pr feedback job", () => {
     expect(text).toContain("shard: [0, 1, 2]");
     expect(text).toContain("guardrails check --json --shard ${{ matrix.shard }}/3");
     expect(text).toContain("actions/cache@v4");
-    expect(text).toContain("  check:\n    name: check\n    if: ${{ always() }}\n    needs: [static, verify]");
+    expect(text).toContain("  check:\n    name: check\n    if: ${{ always() }}\n    needs: [static, ratchet, verify]");
+    expect(text).toContain("--counts-out guardrails-ratchet-${{ matrix.shard }}.json");
+    expect(text).toContain("  ratchet:\n    needs: static");
+    expect(text).toContain("guardrails ratchet guardrails-ratchet/*.json");
     expect(renderCiWorkflow(profile, { ...plan, shards: 1 })).not.toContain("matrix");
   });
 
@@ -62,3 +66,21 @@ describe("pr feedback job", () => {
     expect(JSON.stringify(renderRuleset(profile))).toContain('"context":"status"');
   });
 });
+
+describe("ensureRatchetJob", () => {
+  const legacy = renderCiWorkflow(profile, { ...plan, shards: 1 }).replace("      - run: pnpm exec guardrails check --json", "      - run: pnpm exec guardrails check --json --shard ${{ matrix.shard }}/3");
+
+  it("adds the counts upload, the ratchet job and the aggregator dependency to an existing sharded workflow", () => {
+    const upgraded = ensureRatchetJob(legacy, plan);
+    expect(upgraded).toContain("--shard ${{ matrix.shard }}/3 --counts-out guardrails-ratchet-${{ matrix.shard }}.json");
+    expect(upgraded).toContain("\n  ratchet:\n    needs: static");
+    expect(upgraded).toContain("needs: [static, ratchet");
+    expect(ensureRatchetJob(upgraded, plan)).toBe(upgraded);
+  });
+
+  it("leaves an unsharded workflow alone", () => {
+    const single = renderCiWorkflow(profile, { ...plan, shards: 1 });
+    expect(ensureRatchetJob(single, { ...plan, shards: 1 })).toBe(single);
+  });
+});
+

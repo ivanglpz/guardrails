@@ -3,6 +3,9 @@ import type { EslintSpec } from "../../js-ts/domain/catalog-specs.js";
 import { hookGlobsOf } from "../../js-ts/domain/data.js";
 import { reactOf } from "./data.js";
 
+const hooksPlugin = (profile: Parameters<typeof reactOf>[0]): string | null => (reactOf(profile).hooksPlugin === true ? null : "eslint-plugin-react-hooks not detected");
+const hooksSetState = (profile: Parameters<typeof reactOf>[0]): string | null => (reactOf(profile).hooksSetState === true ? null : "eslint-plugin-react-hooks 6+ not detected");
+
 const queryOnly = (profile: Parameters<typeof reactOf>[0]): string | null => (reactOf(profile).tanstackQuery ? null : "@tanstack/react-query not detected");
 
 export const REACT_SPECS: readonly EslintSpec[] = Object.freeze([
@@ -48,6 +51,20 @@ export const REACT_SPECS: readonly EslintSpec[] = Object.freeze([
     why: "The Compiler memoizes; manual wrappers only hide rule violations.",
     applies: (profile) => (reactOf(profile).compiler ? null : "React Compiler not detected"),
     rules: [{ name: own("no-manual-memoization"), fix: "Remove `useMemo`, `useCallback` and `memo`; write the plain function or value.", probe: 'import { useMemo } from "react";\n' }],
+  },
+  {
+    id: "react-hooks-exhaustive-deps",
+    title: "Effect and callback dependencies are complete (react-hooks/exhaustive-deps, ratcheted)",
+    why: "A missing dependency reads stale values; guardrails owns the rule so the project config cannot silently lower it and the ratchet moves it to error at 0.",
+    applies: hooksPlugin,
+    rules: [{ name: "react-hooks/exhaustive-deps", fix: "Add the missing dependency to the array, or move the value inside the effect or out of the component so it is not a dependency." }],
+  },
+  {
+    id: "react-hooks-set-state-in-effect",
+    title: "No synchronous setState inside effects (react-hooks/set-state-in-effect, ratcheted)",
+    why: "setState in an effect renders twice; derive the value during render or set it in the event handler.",
+    applies: hooksSetState,
+    rules: [{ name: "react-hooks/set-state-in-effect", fix: "Compute the value during render, or move the setState to the event handler that causes the change." }],
   },
   {
     id: "query-key-constant",

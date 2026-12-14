@@ -18,6 +18,7 @@ export function deriveProfile(facts: Facts, packs: readonly Pack[], active: read
     ci: { github: facts.workflows.length > 0, workflows: facts.workflows },
     claude: { dir: facts.present.includes(".claude"), settings: facts.present.includes(".claude/settings.json") },
     agentsMd: facts.present.includes("AGENTS.md"),
+    config: facts.config,
   };
 }
 

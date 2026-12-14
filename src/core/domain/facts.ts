@@ -1,3 +1,5 @@
+import { CONFIG_PATH } from "./config.js";
+import type { GuardrailsConfig } from "./config.js";
 import type { JsonObject } from "./types.js";
 
 export interface Probe {
@@ -23,11 +25,13 @@ export interface Facts {
   readonly tree: readonly string[];
   readonly workflows: readonly string[];
   readonly git: GitFacts;
+  readonly config: GuardrailsConfig;
+  readonly codeDirs: readonly string[];
 }
 
 export const CORE_PROBE: Probe = {
   paths: [".claude", ".claude/settings.json", "AGENTS.md"],
-  json: [],
+  json: [CONFIG_PATH],
   text: [],
   tree: [],
 };

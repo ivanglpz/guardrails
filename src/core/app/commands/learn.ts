@@ -17,7 +17,7 @@ import type { Session } from "../session.js";
 
 function pendingIds(session: Session): ReadonlySet<string> {
   const ctx = { root: session.root, profile: session.profile, packs: session.packs };
-  return new Set(catalogOf(session.packs).filter((entry) => entry.constraint.notApplicable(session.profile) === null && !entry.constraint.isInstalled(ctx)).map((entry) => entry.constraint.id));
+  return new Set(catalogOf(session.packs).filter((entry) => entry.constraint.notApplicable(session.profile) === null && !(entry.constraint.id in session.profile.config.declined) && !entry.constraint.isInstalled(ctx)).map((entry) => entry.constraint.id));
 }
 
 function signalsOf(packs: readonly Pack[]): readonly Signal[] {

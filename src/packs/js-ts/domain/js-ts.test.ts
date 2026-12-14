@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from "../../../core/domain/config.js";
 import { describe, expect, it } from "vitest";
 import { missingStrictOptions } from "./ts-options.js";
 import { findDisableDirectives } from "./disables.js";
@@ -15,6 +16,7 @@ const profile: Profile = {
   packs: [{ id: "js-ts", confidence: 1, evidence: [] }],
   stack: { "js-ts": { ...EMPTY_JS_TS, packageManager: "pnpm", scripts: { lint: true, typecheck: true, test: true, build: true }, exactDeps: { ok: true, loose: [], script: true } } },
   git: { isRepo: true, hooksPath: null, baseBranch: "main", remote: null },
+  config: DEFAULT_CONFIG,
   ci: { github: false, workflows: [] },
   claude: { dir: false, settings: false },
   agentsMd: false,

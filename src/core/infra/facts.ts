@@ -1,4 +1,7 @@
-import { basename } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
+import { CONFIG_PATH, parseConfig } from "../domain/config.js";
+import { resolveBaseBranch } from "./base-branch.js";
 import { CORE_PROBE, mergeProbes } from "../domain/facts.js";
 import type { Facts, GitFacts, Probe } from "../domain/facts.js";
 import type { JsonObject } from "../domain/types.js";
@@ -54,16 +57,43 @@ function textEntries(root: string, paths: readonly string[]): Readonly<Record<st
   }));
 }
 
+const CODE_SKIP: readonly string[] = [...SKIPPED_DIRS, ".expo", "ios", "android", "coverage", "out", "pods", "Pods"];
+const CODE_FILE = /\.(ts|tsx)$/;
+const CODE_DEPTH = 6;
+
+function subdirs(root: string, rel: string): readonly { readonly name: string; readonly dir: boolean }[] {
+  const path = join(root, rel);
+  return existsSync(path) && statSync(path).isDirectory() ? readdirSync(path, { withFileTypes: true }).map((entry) => ({ name: entry.name, dir: entry.isDirectory() })) : [];
+}
+
+function hasCode(root: string, rel: string, depth: number): boolean {
+  if (depth === 0) return false;
+  return subdirs(root, rel).some((entry) => {
+    if (CODE_SKIP.includes(entry.name) || entry.name.startsWith(".")) return false;
+    return entry.dir ? hasCode(root, `${rel}/${entry.name}`, depth - 1) : CODE_FILE.test(entry.name) && !entry.name.endsWith(".d.ts");
+  });
+}
+
+function codeDirsOf(root: string, topLevel: readonly string[]): readonly string[] {
+  return topLevel.filter((name) => !name.startsWith(".") && !CODE_SKIP.includes(name) && subdirs(root, name).length > 0 && hasCode(root, name, CODE_DEPTH));
+}
+
 export function readFacts(root: string, packProbes: readonly Probe[]): Facts {
   const probe = mergeProbes([CORE_PROBE, ...packProbes]);
+  const json = jsonEntries(root, probe.json);
+  const config = parseConfig(json[CONFIG_PATH]);
+  const topLevel = listDir(root, ".");
+  const git = readGitFacts(root);
   return {
     rootName: basename(root),
-    topLevel: listDir(root, "."),
+    topLevel,
     present: probe.paths.filter((path) => exists(root, path)),
-    json: jsonEntries(root, probe.json),
+    json,
     text: textEntries(root, probe.text),
     tree: probe.tree.flatMap((entry) => exists(root, entry.root) ? [entry.root, ...dirsUnder(root, entry.root, entry.depth)] : []),
     workflows: listDir(root, ".github/workflows").filter((file) => /\.ya?ml$/.test(file)),
-    git: readGitFacts(root),
+    git: { ...git, baseBranch: resolveBaseBranch(root, config) ?? git.baseBranch },
+    config,
+    codeDirs: codeDirsOf(root, topLevel),
   };
 }

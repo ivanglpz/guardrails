@@ -47,7 +47,7 @@ function ctxOf(args: ParsedArgs, session: Session): Ctx {
 
 function triage(session: Session, ctx: Ctx): Triage {
   const entries = catalogOf(session.packs);
-  const applicable = entries.filter((entry) => entry.constraint.notApplicable(session.profile) === null);
+  const applicable = entries.filter((entry) => entry.constraint.notApplicable(session.profile) === null && !(entry.constraint.id in session.profile.config.declined));
   const pending = applicable.filter((entry) => !entry.constraint.isInstalled(ctx));
   const checked = pending.map((entry) => ({ entry, error: preflight(entry.constraint, session) }));
   return {

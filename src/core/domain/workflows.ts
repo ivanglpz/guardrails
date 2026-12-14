@@ -5,12 +5,14 @@ export const CI_JOB = "check";
 export const STATIC_JOB = "static";
 export const VERIFY_JOB = "verify";
 export const STATUS_JOB = "status";
+export const RATCHET_JOB = "ratchet";
 
 export interface CiPlan {
   readonly setup: readonly string[];
   readonly steps: readonly string[];
   readonly ciSteps: readonly string[];
   readonly cliCheck: string;
+  readonly cliRatchet: string;
   readonly shards: number;
   readonly cliStatus: string;
   readonly dependabot: readonly { readonly ecosystem: string; readonly directory: string }[];
@@ -72,8 +74,45 @@ function staticJob(plan: CiPlan): readonly string[] {
     `        run: echo "GUARDRAILS_CACHE_DIR=${CACHE_DIR}/guardrails" >> "$GITHUB_ENV"`,
     ...plan.setup,
     ...cacheStep(sharded ? "static-${{ matrix.shard }}" : "static"),
-    `      - run: ${plan.cliCheck}${sharded ? ` --shard \${{ matrix.shard }}/${String(plan.shards)}` : ""}`,
+    `      - run: ${plan.cliCheck}${sharded ? ` --shard \${{ matrix.shard }}/${String(plan.shards)} --counts-out ${COUNTS_FILE}` : ""}`,
+    ...(sharded ? uploadCounts() : []),
   ];
+}
+
+const COUNTS_FILE = "guardrails-ratchet-${{ matrix.shard }}.json";
+
+function uploadCounts(): readonly string[] {
+  return ["      - if: ${{ always() }}", "        uses: actions/upload-artifact@v4", "        with:", "          name: guardrails-ratchet-${{ matrix.shard }}", `          path: ${COUNTS_FILE}`, "          if-no-files-found: ignore"];
+}
+
+function ratchetJob(plan: CiPlan): readonly string[] {
+  return plan.shards <= 1
+    ? []
+    : [
+        "",
+        `  ${RATCHET_JOB}:`,
+        `    needs: ${STATIC_JOB}`,
+        "    if: ${{ always() }}",
+        "    runs-on: ubuntu-latest",
+        "    timeout-minutes: 10",
+        "    steps:",
+        ...CHECKOUT_FULL,
+        ...plan.setup,
+        "      - uses: actions/download-artifact@v4",
+        "        with:",
+        "          pattern: guardrails-ratchet-*",
+        "          path: guardrails-ratchet",
+        "          merge-multiple: true",
+        `      - run: ${plan.cliRatchet}`,
+      ];
+}
+
+export function ensureRatchetJob(text: string, plan: CiPlan): string {
+  const shard = /^(\s*- run: .*--shard \$\{\{ matrix\.shard \}\}\/\d+)(?! --counts-out)$/m;
+  if (plan.shards <= 1 || !shard.test(text) || text.includes(`\n  ${RATCHET_JOB}:`)) return text;
+  const withCounts = text.replace(shard, (line) => [`${line} --counts-out ${COUNTS_FILE}`, ...uploadCounts()].join("\n"));
+  const withNeeds = withCounts.replace(/needs: \[static(, verify)?\]/, (_, verify: string | undefined) => `needs: [static, ${RATCHET_JOB}${verify ?? ""}]`);
+  return `${withNeeds.trimEnd()}\n${ratchetJob(plan).join("\n")}\n`;
 }
 
 function verifyJob(plan: CiPlan): readonly string[] {
@@ -81,7 +120,7 @@ function verifyJob(plan: CiPlan): readonly string[] {
 }
 
 function aggregatorJob(plan: CiPlan): readonly string[] {
-  const needs = plan.ciSteps.length === 0 ? [STATIC_JOB] : [STATIC_JOB, VERIFY_JOB];
+  const needs = [STATIC_JOB, ...(plan.shards > 1 ? [RATCHET_JOB] : []), ...(plan.ciSteps.length === 0 ? [] : [VERIFY_JOB])];
   return [
     "",
     `  ${CI_JOB}:`,
@@ -120,6 +159,7 @@ export function renderCiWorkflow(profile: Profile, plan: CiPlan): string {
     "jobs:",
     ...staticJob(plan),
     ...verifyJob(plan),
+    ...ratchetJob(plan),
     ...aggregatorJob(plan),
     ...statusJob(plan),
     "",

@@ -1,4 +1,5 @@
 import type { Diagnostic } from "../../../core/domain/diagnostics.js";
+import type { TestsLocation } from "../../../core/domain/config.js";
 import { testCandidates } from "./pr-tests.js";
 
 const base = { line: 1, column: 1, severity: "error", tool: "tests" } as const;
@@ -7,14 +8,14 @@ export const MISSING_TEST_RULE = "test-next-to-logic";
 export const COVERAGE_RULE = "coverage-floor";
 export const COVERAGE_LOWERED_RULE = "coverage-floor-lowered";
 
-export function missingTestDiagnostic(file: string): Diagnostic {
-  const [first] = testCandidates(file);
+export function missingTestDiagnostic(file: string, location?: TestsLocation): Diagnostic {
+  const [first] = testCandidates(file, location);
   return {
     ...base,
     file,
     rule: MISSING_TEST_RULE,
-    message: `${file} changed in this PR and has no test next to it`,
-    fix: `Create ${first ?? "<name>.test.ts"} next to ${file} covering its exported functions. Components and styles are exempt; if this file is only wiring, move the logic to a pure module.`,
+    message: `${file} changed in this PR and has no test ${location?.kind === "mirror" ? `under ${location.dir}/` : "next to it"}`,
+    fix: `Create ${first ?? "<name>.test.ts"}${location?.kind === "mirror" ? "" : ` next to ${file}`} covering its exported functions. Components and styles are exempt; if this file is only wiring, move the logic to a pure module.`,
   };
 }
 
