@@ -22,6 +22,7 @@ One step: init. Flow: detect -> plan -> apply <id> -> check (loop) -> audit. Eve
   check [paths...] [--shard i/n] [--no-cache] [--lock-timeout s]
                                every active pack's linters, typechecks and rules: diagnostics with file, line, rule, fix;
                                with paths, only those files (tsc errors filtered by path); --shard i/n takes the i-th of n slices of the tracked source files (CI matrix); one heavy run per machine, results cached by tree hash
+  ratchet <shard.json...>      sum the per-shard counts (check --shard i/n --counts-out f.json) and compare them with the baseline: the global ratchet
   add-rule <name> --message ... [--selector --bad --good --files --pack] | --promote
                                scaffold a lint rule + test from a correction (the pack that owns rules)
   audit                        metrics per pack: violations, suppressions without reason, rules in warn

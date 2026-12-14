@@ -74,6 +74,7 @@ export interface PackAnalysis {
   readonly lines: readonly string[];
   readonly missingFix: string | null;
   readonly phasesMs: Readonly<Record<string, number>>;
+  readonly ratchetCounts?: Readonly<Record<string, number>>;
 }
 
 export interface RuleRequest {
@@ -104,5 +105,6 @@ export interface Pack {
   readonly hooks: HookFragments | null;
   analyze(ctx: Ctx, paths: readonly string[]): Promise<PackAnalysis>;
   addRule?(ctx: Ctx, request: RuleRequest): Result<CommandOutput, AppError>;
+  ratchet?(ctx: Ctx, counts: Readonly<Record<string, number>>): readonly Diagnostic[];
   describe(profile: Profile): readonly string[];
 }

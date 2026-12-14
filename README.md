@@ -154,6 +154,32 @@ La cobertura sigue la misma lógica con un piso que solo sube. `exact-deps` tamb
 
 **Learn.** `guardrails learn` lee cuatro fuentes y propone qué instalar o crear: el historial de `check` (`.guardrails/history.jsonl`, una regla que aparece en 3 o más ejecuciones es un patrón), los commits `fix` y `revert`, los comentarios de review y los logs de CI fallidos (los dos últimos con `gh`). Además mide su propio costo: `slow-rule` (una regla que domina el tiempo de ESLint), `slow-ci-step` y `duplicate-work` (pasos del CI que dominan el job o repiten lo que ya hace `guardrails check`, leídos de los últimos runs con `gh`) y `noisy-rule` (una regla con 20 o más violaciones que no baja en 3 checks). `guardrails learn --open-issue` los abre como un solo issue (se actualiza en lugar de duplicarse) y `.github/workflows/guardrails-learn.yml` lo corre cada lunes. Ninguna propuesta es apagar un check: son cambios de código, de alcance o de implementación. Cada propuesta trae la evidencia y el comando: `guardrails apply <id>`, `add-rule` o pagar deuda del baseline, de la mayor a la menor.
 
+## Configuración del proyecto (`.guardrails/config.json`)
+
+Archivo opcional, versionado, que `check`, `audit`, `plan`, `init` y `pr-status` leen. Sin él todo funciona con los valores por defecto.
+
+```json
+{
+  "ignoreRules": ["guardrails/no-let"],
+  "declined": { "auto-merge": "el equipo mergea a mano", "exact-deps": "se permiten rangos", "tests": "sin gate de tests" },
+  "tests": { "location": "mirror:tests" },
+  "baseBranch": { "pattern": "release/{EXPO_PUBLIC_VERSION}", "from": ".env.version" }
+}
+```
+
+- `ignoreRules`: reglas que `check`, `audit` y `pr-status` no cuentan ni reportan (ni el ratchet). Acepta reglas de ESLint, códigos `TS####` y `override/<regla>`.
+- `declined`: constraints que el equipo rechaza. `plan` los muestra como `declined` (no `GAP`), `init`/`audit`/`learn` no los cuentan, y con `exact-deps` o `tests` declinados dejan de emitirse sus diagnósticos.
+- `tests.location`: `colocated` (por defecto, `x.test.ts` junto a `x.ts`) o `mirror:<dir>` (`src/lib/a.ts` se prueba en `<dir>/src/lib/a.test.ts`). `test-next-to-logic` y la config de Vitest respetan esa ubicación.
+- `baseBranch`: rama base dinámica. `pattern` rellena `{VAR}` desde `from` (archivo `KEY=valor`) o el entorno; `command` usa la primera línea de la salida de un comando. Lo usan `audit`, `branch-protection`, el CI y el diff de `pr-status`.
+
+**Raíces de código.** `init` aplica las reglas a todas las carpetas con `.ts/.tsx` (`src`, `app`, las del `include` de tsconfig y cualquier otra raíz), excepto `tests`, `scripts`, `ios`, `android`, `.expo`, `dist` y similares. Si hay `expo-router`, los archivos de `app/` (o `src/app/`) quedan exentos de `no-default-export`. El React Compiler se detecta también por `experiments.reactCompiler` en `app.json` / `app.config.*`.
+
+**Overrides.** `check` y `audit` avisan (`override/<regla>`) cuando la config de ESLint del proyecto baja una regla de guardrails después de `guardrailsConfig`. Con `eslint-plugin-react-hooks`, `react-hooks/exhaustive-deps` y `set-state-in-effect` pasan a ser reglas de guardrails con ratchet.
+
+**Ratchet con shards.** Cada `check --shard i/n --counts-out f.json` guarda sus conteos; el job `ratchet` del workflow los descarga y `guardrails ratchet <archivos>` los suma antes de compararlos con el baseline.
+
+**Hooks de Claude existentes.** `claude-check-on-edit` reconoce un hook `PostToolUse` (o un script) que ya corre `guardrails check`, y `claude-deny-bypass` cuenta como presentes las reglas `deny` que ya cubren una entrada.
+
 ## Rendimiento y concurrencia
 
 Varios agentes corriendo `check`, `tsc` y `eslint` sobre todo el repo a la vez dejaron una laptop inutilizable. El CLI lo hace imposible sin que el agente tenga que acordarse de nada, para `check`, `audit`, `self-check` e `init`:

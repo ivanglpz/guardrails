@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from "../../../core/domain/config.js";
 import { describe, expect, it } from "vitest";
 import { deriveJsTs } from "./profile.js";
 import type { Facts } from "../../../core/domain/facts.js";
@@ -12,6 +13,8 @@ function factsWith(devDependencies: Readonly<Record<string, string>>, present: r
     tree: [],
     workflows: [],
     git: { isRepo: true, hooksPath: null, baseBranch: "main", originUrl: null },
+    config: DEFAULT_CONFIG,
+    codeDirs: [],
   };
 }
 

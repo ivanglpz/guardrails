@@ -4,6 +4,7 @@ import { BASELINE_PATH, coverageLowered, evaluateCoverage, parseBaseline } from 
 import { baseRef, changedFiles, readAtRef } from "../../../core/infra/changes.js";
 import { readBaseline, writeBaseline } from "../../../core/infra/baseline.js";
 import { exists, readText } from "../../../core/infra/fs.js";
+import { testsLocation } from "../../../core/domain/config.js";
 import { parseJsonc } from "../../../core/domain/json.js";
 import { coverageDiagnostic, loweredDiagnostic, missingTestDiagnostic } from "../domain/pr-diagnostics.js";
 import { missingTests } from "../domain/pr-tests.js";
@@ -27,7 +28,8 @@ function coverageStep(ctx: Ctx): readonly Diagnostic[] {
 
 export function prRuleDiagnostics(ctx: Ctx, paths: readonly string[]): readonly Diagnostic[] {
   if (paths.length > 0) return [];
+  const location = testsLocation(ctx.profile.config);
   const ref = baseRef(ctx.root, ctx.profile.git.baseBranch);
-  const missing = ref === null ? [] : missingTests(changedFiles(ctx.root, ref), (path) => exists(ctx.root, path), (path) => readText(ctx.root, path) ?? "").map(missingTestDiagnostic);
+  const missing = ref === null ? [] : missingTests(changedFiles(ctx.root, ref), (path) => exists(ctx.root, path), (path) => readText(ctx.root, path) ?? "", location).map((file) => missingTestDiagnostic(file, location));
   return [...missing, ...loweredAgainstBase(ctx, ref), ...coverageStep(ctx)];
 }

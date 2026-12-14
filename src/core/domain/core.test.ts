@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from "../../core/domain/config.js";
 import { describe, expect, it } from "vitest";
 import { BLOCK_END, BLOCK_START, mergeAgentsMd, renderAgentsBlock } from "./agents-md.js";
 import { mergeChanges } from "./changes.js";
@@ -27,6 +28,8 @@ const facts: Facts = {
   tree: [],
   workflows: [],
   git: { isRepo: true, hooksPath: null, baseBranch: "main", originUrl: "git@github.com:acme/app.git" },
+  config: DEFAULT_CONFIG,
+  codeDirs: [],
 };
 
 const fakePack = (id: string, parents: readonly string[], confidence: number): Pack => ({
@@ -53,6 +56,7 @@ const plan: CiPlan = {
   ciSteps: ["      - run: pnpm run lint", "      - run: pnpm run test"],
   shards: 3,
   cliCheck: "pnpm exec guardrails check --json",
+  cliRatchet: "guardrails ratchet guardrails-ratchet/*.json",
   cliStatus: "pnpm exec guardrails pr-status --json --comment",
   dependabot: [{ ecosystem: "npm", directory: "/" }],
 };

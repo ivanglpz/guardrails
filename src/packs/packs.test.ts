@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from "../core/domain/config.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,6 +18,8 @@ const baseFacts: Facts = {
   tree: [],
   workflows: [],
   git: { isRepo: true, hooksPath: null, baseBranch: "main", originUrl: null },
+  config: DEFAULT_CONFIG,
+  codeDirs: [],
 };
 
 const withDeps = (deps: readonly string[], extra: Partial<Facts> = {}): Facts => ({

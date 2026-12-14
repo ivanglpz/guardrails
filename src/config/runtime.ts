@@ -26,3 +26,7 @@ export function childEnv(): NodeJS.ProcessEnv {
   const env = process.env;
   return { ...env, NODE_OPTIONS: mergeNodeOptions(env["NODE_OPTIONS"], readRuntime().maxOldSpaceMb) };
 }
+
+export function envVars(): Readonly<Record<string, string | undefined>> {
+  return process.env;
+}

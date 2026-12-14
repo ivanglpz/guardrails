@@ -1,6 +1,6 @@
 import type { Detection, Pack, ToolAdapter } from "../../core/domain/pack.js";
 import { addRuleJsTs } from "./app/add-rule.js";
-import { analyzeJsTs } from "./app/analysis.js";
+import { analyzeJsTs, ratchetFromCounts } from "./app/analysis.js";
 import { JS_TS_BOOTSTRAP } from "./app/bootstrap.js";
 import { eslintConstraint, unusedDisableDirectives } from "./app/eslint-constraints.js";
 import { exactDeps, pkgScripts, tsStrictMax } from "./app/project.js";
@@ -49,6 +49,7 @@ export const jsTsPack: Pack = {
   hooks: { ...JS_TS_HOOKS, bootstrap: JS_TS_BOOTSTRAP },
   testing: VITEST_SPEC,
   analyze: analyzeJsTs,
+  ratchet: ratchetFromCounts,
   addRule: addRuleJsTs,
   describe: (profile) => describeJsTs(jsTs(profile)),
 };

@@ -1,6 +1,7 @@
 import type { HookFragments } from "../../../core/domain/pack.js";
+import { jsTs } from "./data.js";
 
-const PRE_COMMIT = `if [ -f pnpm-lock.yaml ]; then pm=pnpm
+const preCommitFor = (roots: string): string => `if [ -f pnpm-lock.yaml ]; then pm=pnpm
 elif [ -f yarn.lock ]; then pm=yarn
 elif [ -f bun.lock ] || [ -f bun.lockb ]; then pm=bun
 else pm=npm
@@ -12,7 +13,7 @@ if [ -f scripts/check-exact-deps.mjs ] && git diff --cached --name-only | grep -
   node scripts/check-exact-deps.mjs || exit 1
 fi
 
-files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^(src|app|scripts)/.*\\.(ts|tsx|js|jsx|mjs)$')
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^(${roots})/.*\\.(ts|tsx|js|jsx|mjs)$')
 
 if [ -n "$files" ] && [ -f package.json ]; then
   echo "pre-commit: eslint on staged files"
@@ -48,6 +49,6 @@ fi`;
 
 export const JS_TS_HOOKS: Omit<HookFragments, "bootstrap"> = {
   editPatterns: ["*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs"],
-  preCommit: () => PRE_COMMIT,
+  preCommit: (profile) => preCommitFor([...new Set([...jsTs(profile).paths.sourceRoots, "src", "app", "scripts"])].join("|")),
   claudeEdit: () => CLAUDE_EDIT,
 };

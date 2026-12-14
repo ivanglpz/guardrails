@@ -16,6 +16,8 @@ import {
   renderDependabot,
   STATUS_JOB,
   ensureStatusJob,
+  ensureRatchetJob,
+  RATCHET_JOB,
   renderPostMergeWorkflow,
   renderPrTemplate,
   renderProtectionScript,
@@ -52,6 +54,12 @@ function simple(id: string, title: string, why: string, file: string, render: (c
   };
 }
 
+const SHARD_COUNT = /--shard \$\{\{ matrix\.shard \}\}\/(\d+)/;
+
+const shardsOf = (text: string): number => Number(SHARD_COUNT.exec(text)?.[1] ?? 1);
+
+const missingRatchet = (text: string): boolean => shardsOf(text) > 1 && !text.includes(`\n  ${RATCHET_JOB}:`);
+
 export const ciWorkflow: Constraint = {
   id: "ci-workflow",
   title: "Blocking CI on every PR: lint, typecheck, tests, build, guardrails check",
@@ -59,8 +67,10 @@ export const ciWorkflow: Constraint = {
   why: "The last automatic gate before the base branch; nothing red can merge.",
   notApplicable: () => null,
   requires: (profile, packs) => commandsOf(packs)?.cliRequirement(profile) ?? [],
-  isInstalled: ({ root }) => exists(root, CI_FILE),
+  isInstalled: ({ root }) => exists(root, CI_FILE) && !missingRatchet(readText(root, CI_FILE) ?? ""),
   install: (ctx) => {
+    const current = readText(ctx.root, CI_FILE);
+    if (current !== null) return installed([writeManaged(ctx.root, CI_FILE, ensureRatchetJob(current, ciPlan(ctx.profile, ctx.packs, shardsOf(current))))], ["The sharded static jobs now upload their counts and the `ratchet` job sums them against the baseline."]);
     const blocked = ctx.packs.flatMap((pack) => {
       const error = pack.ci?.preflight(ctx.profile) ?? null;
       return error === null ? [] : [error];
@@ -75,6 +85,7 @@ export const ciWorkflow: Constraint = {
     ...fileChecks(root, [CI_FILE]),
     noEscapes(root, CI_FILE),
     { name: "job check runs guardrails check --json", ok: (readText(root, CI_FILE) ?? "").includes("guardrails check --json"), detail: CI_FILE },
+    { name: "sharded runs sum the ratchet in a ratchet job", ok: !missingRatchet(readText(root, CI_FILE) ?? ""), detail: CI_FILE },
   ],
 };
 

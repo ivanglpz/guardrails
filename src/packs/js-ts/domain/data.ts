@@ -29,6 +29,7 @@ export interface JsTsData {
     readonly srcDir: string | null;
     readonly featuresDir: string | null;
     readonly layerRoots: readonly string[];
+    readonly sourceRoots: readonly string[];
     readonly sourceGlobs: readonly string[];
     readonly routeGlobs: readonly string[];
     readonly hookGlobs: readonly string[];
@@ -47,7 +48,7 @@ export const EMPTY_JS_TS: JsTsData = {
   eslint: { installed: false, version: null, config: null, flat: false, typescriptPlugin: false, typescriptEslintPackage: false, guardrailsWired: false },
   dependencies: [],
   tests: { runner: null },
-  paths: { srcDir: null, featuresDir: null, layerRoots: [], sourceGlobs: [], routeGlobs: [], hookGlobs: [] },
+  paths: { srcDir: null, featuresDir: null, layerRoots: [], sourceRoots: [], sourceGlobs: [], routeGlobs: [], hookGlobs: [] },
   scripts: { lint: false, typecheck: false, test: false, build: false },
   guardrails: { installed: false },
   exactDeps: { ok: true, loose: [], script: false },

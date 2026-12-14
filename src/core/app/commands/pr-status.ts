@@ -12,6 +12,8 @@ import type { CommandOutput } from "../../domain/types.js";
 import { jobLog, readLoopState, readPr, upsertComment, waitForChecks, writeLoopState } from "../../infra/pr.js";
 import { flagBool, flagString } from "../args.js";
 import type { ParsedArgs } from "../args.js";
+import { DEFAULT_CONFIG, isIgnoredRule } from "../../domain/config.js";
+import type { GuardrailsConfig } from "../../domain/config.js";
 import { buildSession } from "../session.js";
 
 type Fixes = Readonly<Record<string, string>>;
@@ -23,12 +25,16 @@ const withFix = (fixes: Fixes, entry: Actionable): Actionable => {
   return known === undefined ? entry : { ...entry, fix: known };
 };
 
-function failingChecks(root: string, pr: PrInfo, ignore: readonly string[], fixes: Fixes): Promise<readonly FailingCheck[]> {
-  return Promise.all(
+async function failingChecks(root: string, pr: PrInfo, ignore: readonly string[], fixes: Fixes, config: GuardrailsConfig): Promise<readonly FailingCheck[]> {
+  const all = await Promise.all(
     pr.checks
       .filter((check) => check.state === "fail" && !ignore.includes(check.name))
       .map(async (check) => ({ check: check.name, url: check.url, diagnostics: parseLog(check.name, check.jobId === null ? "" : await jobLog(root, check.jobId)).map((entry) => withFix(fixes, entry)) })),
   );
+  return all.flatMap((check) => {
+    const kept = check.diagnostics.filter((entry) => entry.rule === null || !isIgnoredRule(config, entry.rule));
+    return kept.length === 0 && check.diagnostics.length > 0 ? [] : [{ ...check, diagnostics: kept }];
+  });
 }
 
 function settle(root: string, pr: PrInfo, base: Exclude<Verdict, "escalate">, record: boolean): { readonly verdict: Verdict; readonly report: Pick<PrReport, "attempts"> } {
@@ -39,7 +45,7 @@ function settle(root: string, pr: PrInfo, base: Exclude<Verdict, "escalate">, re
   return { verdict: base === "fix" && attempts.left === 0 ? "escalate" : base, report: { attempts } };
 }
 
-async function build(root: string, pr: PrInfo, args: ParsedArgs, fixes: Fixes, record: boolean): Promise<PrReport> {
+async function build(root: string, pr: PrInfo, args: ParsedArgs, fixes: Fixes, config: GuardrailsConfig, record: boolean): Promise<PrReport> {
   const ignore = (flagString(args, "ignore") ?? "").split(",").filter((name) => name !== "");
   const base = verdictOf(pr.checks, ignore, flagBool(args, "ignore-pending"));
   const settled = settle(root, pr, base, record);
@@ -48,7 +54,7 @@ async function build(root: string, pr: PrInfo, args: ParsedArgs, fixes: Fixes, r
     pr: { number: pr.number, url: pr.url, head: pr.head, branch: pr.branch, base: pr.base },
     attempts: settled.report.attempts,
     checks: pr.checks.map(({ name, state, url }) => ({ name, state, url })),
-    failing: base === "fix" ? await failingChecks(root, pr, ignore, fixes) : [],
+    failing: base === "fix" ? await failingChecks(root, pr, ignore, fixes, config) : [],
     next: nextStep(settled.verdict, settled.report.attempts),
   };
 }
@@ -74,9 +80,10 @@ async function load(args: ParsedArgs): Promise<Result<PrInfo, AppError>> {
 async function run(args: ParsedArgs, registry: readonly Pack[], record: boolean): Promise<Result<CommandOutput, AppError>> {
   const session = buildSession(args.cwd, registry);
   const fixes = session.ok ? fixesOf(session.value.packs) : {};
+  const config = session.ok ? session.value.profile.config : DEFAULT_CONFIG;
   const loaded = await load(args);
   if (!loaded.ok) return loaded;
-  const report = await build(args.cwd, loaded.value, args, fixes, record);
+  const report = await build(args.cwd, loaded.value, args, fixes, config, record);
   const commented = flagBool(args, "comment") ? upsertComment(args.cwd, loaded.value.number, renderComment(report)) : null;
   return ok(output(report, commented));
 }
